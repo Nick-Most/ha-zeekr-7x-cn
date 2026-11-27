@@ -1,0 +1,16 @@
+{
+  "domain": "zeekr_cn",
+  "name": "Zeekr (China / zeekrlife)",
+  "version": "0.3.0",
+  "documentation": "https://github.com/Nick-Most/zeekr_cn",
+  "issue_tracker": "https://github.com/Nick-Most/zeekr_cn/issues",
+  "dependencies": [],
+  "codeowners": [
+    "@Nick-Most"
+  ],
+  "requirements": [
+    "pycryptodome>=3.18.0"
+  ],
+  "iot_class": "cloud_polling",
+  "config_flow": true
+}

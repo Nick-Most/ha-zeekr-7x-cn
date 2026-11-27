@@ -1,0 +1,193 @@
+"""DataUpdateCoordinator for Zeekr China — live cloud telemetry + remote control.
+
+Full TSP chain (GW1->GW2->GW3) reversed and VERIFIED LIVE 2026-11-27, including remote
+commands (climate / steering-wheel heat physically confirmed on the car). No phone, no
+root, no logcat bridge.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import timedelta
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .const import CONF_JWT, CONF_UTDID, UPDATE_INTERVAL_SECONDS
+from .tsp import ZeekrTSPClient, ZeekrTSPError
+
+_LOGGER = logging.getLogger(__name__)
+
+# status enum helpers (values seen on the live car)
+_OPEN = {"1"}          # door/trunk/hood open status: 1 = open
+_WIN_OPEN = {"0", "1"}  # window winStatus: 2 = closed, else open
+_UNLOCKED = {"0"}      # lock status: 1 = locked, 0 = unlocked
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_status(raw: dict) -> dict:
+    """Flatten the GW3 status payload into the fields the entities use."""
+    basic = (raw or {}).get("basicVehicleStatus") or {}
+    add = (raw or {}).get("additionalVehicleStatus") or {}
+    ev = add.get("electricVehicleStatus") or {}
+    clim = add.get("climateStatus") or {}
+    safe = add.get("drivingSafetyStatus") or {}
+    maint = add.get("maintenanceStatus") or {}
+    pos = basic.get("position") or {}
+
+    def door_open(side):
+        return safe.get(f"doorOpenStatus{side}") == "1"
+
+    def door_unlocked(side):
+        return safe.get(f"doorLockStatus{side}") == "0"
+
+    def window_open(side):
+        return clim.get(f"winStatus{side}") not in ("2", "", None)
+
+    return {
+        # energy
+        "soc": _num(ev.get("chargeLevel")),
+        "range_km": _num(ev.get("distanceToEmptyOnBatteryOnly")),
+        "is_charging": bool(ev.get("isCharging")),
+        "is_plugged_in": bool(ev.get("isPluggedIn")),
+        "charger_state": ev.get("chargerState"),
+        "charge_status": ev.get("chargeSts"),
+        "time_to_full_min": _num(ev.get("timeToFullyCharged")),
+        "avg_consumption": _num(ev.get("averPowerConsumption")),
+        # drivetrain
+        "engine_status": basic.get("engineStatus"),
+        "usage_mode": basic.get("usageMode"),
+        "speed": _num(basic.get("speed")),
+        "odometer": _num(maint.get("odometer")),
+        # climate
+        "ac_on": bool(clim.get("preClimateActive")),
+        "cabin_temp": _num(clim.get("interiorTemp")),
+        "exterior_temp": _num(clim.get("exteriorTemp")),
+        "defrost_on": clim.get("defrost") not in ("0", "", None),
+        "steering_wheel_heat_on": clim.get("steerWhlHeatingSts") == "1",
+        # doors / locks / closures
+        "central_locked": safe.get("centralLockingStatus") == "1",
+        "door_open_fl": door_open("Driver"),
+        "door_open_fr": door_open("Passenger"),
+        "door_open_rl": door_open("DriverRear"),
+        "door_open_rr": door_open("PassengerRear"),
+        "door_unlocked_fl": door_unlocked("Driver"),
+        "trunk_open": safe.get("trunkOpenStatus") == "1",
+        "frunk_open": safe.get("engineHoodOpenStatus") == "1",
+        "window_open_fl": window_open("Driver"),
+        "window_open_fr": window_open("Passenger"),
+        "window_open_rl": window_open("DriverRear"),
+        "window_open_rr": window_open("PassengerRear"),
+        "sunroof_open": clim.get("sunroofOpenStatus") not in ("1", "", None),
+        # tyres (pressure kPa, temp level)
+        "tyre_p_fl": _num(maint.get("tyreStatusDriverRaw") or maint.get("tyreStatusDriver")),
+        "tyre_p_fr": _num(maint.get("tyreStatusPassengerRaw") or maint.get("tyreStatusPassenger")),
+        "tyre_p_rl": _num(maint.get("tyreStatusDriverRearRaw") or maint.get("tyreStatusDriverRear")),
+        "tyre_p_rr": _num(maint.get("tyreStatusPassengerRearRaw") or maint.get("tyreStatusPassengerRear")),
+        "tyre_t_fl": _num(maint.get("tyreTempDriver")),
+        "tyre_t_fr": _num(maint.get("tyreTempPassenger")),
+        "tyre_t_rl": _num(maint.get("tyreTempDriverRear")),
+        "tyre_t_rr": _num(maint.get("tyreTempPassengerRear")),
+        # location
+        "latitude": _num(pos.get("latitude")),
+        "longitude": _num(pos.get("longitude")),
+        "raw": raw,
+    }
+
+
+class ZeekrCoordinator(DataUpdateCoordinator):
+    """Logs into TSP, polls each vehicle's live status, and sends remote commands."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        super().__init__(
+            hass, _LOGGER, name="zeekr_cn",
+            update_interval=timedelta(seconds=UPDATE_INTERVAL_SECONDS),
+        )
+        self.entry = entry
+        self.client = ZeekrTSPClient(
+            jwt_token=entry.data.get(CONF_JWT, ""),
+            device_id=entry.data.get(CONF_UTDID, ""),
+        )
+        self._logged_in = False
+        self.vehicles: list[dict] = []
+
+    # ----- polling -----
+    def _ensure_login(self) -> None:
+        if not self._logged_in or not self.client.gw3_access:
+            self.client.login()
+            self.vehicles = self.client.vehicle_list()
+            self._logged_in = True
+
+    def _poll(self) -> dict:
+        self._ensure_login()
+        out: dict[str, dict] = {}
+        for v in self.vehicles:
+            vin = v.get("vin")
+            if not vin:
+                continue
+            try:
+                status = parse_status(self.client.vehicle_status(vin))
+            except ZeekrTSPError as err:
+                _LOGGER.warning("status %s refused: %s", vin, err)
+                status = {"error": str(err)}
+            status["meta"] = {
+                "vin": vin, "plate": v.get("plateNo"),
+                "model": v.get("appModelCode"), "is_owner": v.get("isOwner"),
+                "nickname": v.get("nickName") or v.get("plateNo") or vin,
+            }
+            out[vin] = status
+        return out
+
+    async def _async_update_data(self) -> dict:
+        try:
+            return await self.hass.async_add_executor_job(self._poll)
+        except ZeekrTSPError as err:
+            self._logged_in = False
+            raise UpdateFailed(f"Zeekr TSP error: {err}") from err
+        except Exception as err:  # noqa: BLE001
+            self._logged_in = False
+            raise UpdateFailed(f"Zeekr transport error: {err}") from err
+
+    # ----- commands -----
+    def _command(self, vin, command, service_id, params):
+        self._ensure_login()
+        return self.client.remote_control(vin, command, service_id, params)
+
+    async def async_command(self, vin: str, command: str, service_id: str,
+                            params: list[dict], optimistic: dict | None = None) -> dict:
+        """Send a remote command (serviceId + serviceParameters) and refresh soon after."""
+        res = await self.hass.async_add_executor_job(
+            self._command, vin, command, service_id, params
+        )
+        code = str((res or {}).get("code"))
+        if code not in ("000000", "1000"):
+            raise ZeekrTSPError(code, (res or {}).get("msg") or "command rejected")
+        if optimistic and self.data and vin in self.data:
+            self.data[vin].update(optimistic)
+            self.async_update_listeners()
+        # the car reflects the change after a few seconds; refresh then
+        self.hass.async_create_task(self._delayed_refresh())
+        return res
+
+    async def _delayed_refresh(self) -> None:
+        await asyncio.sleep(8)
+        await self.async_request_refresh()
+
+    # convenience for climate entity
+    async def async_set_climate(self, vin: str, *, enabled: bool,
+                                temperature: float | None = None, duration: int = 15) -> dict:
+        params = [{"key": "AC", "value": "true" if enabled else "false"}]
+        if enabled:
+            params.append({"key": "AC.temp", "value": str(temperature if temperature is not None else 22.0)})
+            params.append({"key": "AC.duration", "value": str(duration)})
+        opt = {"ac_on": enabled}
+        if enabled and temperature is not None:
+            opt["ac_temp"] = float(temperature)
+        return await self.async_command(vin, "start", "ZAF", params, optimistic=opt)
