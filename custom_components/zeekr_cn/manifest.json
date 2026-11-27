@@ -1,16 +1,12 @@
 {
   "domain": "zeekr_cn",
   "name": "Zeekr (China / zeekrlife)",
-  "version": "0.3.0",
-  "documentation": "https://github.com/Nick-Most/zeekr_cn",
-  "issue_tracker": "https://github.com/Nick-Most/zeekr_cn/issues",
+  "version": "0.4.0",
+  "documentation": "https://local/Zeekr_7X/ha_integration",
+  "issue_tracker": "https://local/Zeekr_7X/ha_integration",
   "dependencies": [],
-  "codeowners": [
-    "@Nick-Most"
-  ],
-  "requirements": [
-    "pycryptodome>=3.18.0"
-  ],
+  "codeowners": [],
+  "requirements": ["pycryptodome>=3.18.0"],
   "iot_class": "cloud_polling",
   "config_flow": true
 }

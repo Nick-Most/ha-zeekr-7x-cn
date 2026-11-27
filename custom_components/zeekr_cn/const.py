@@ -32,6 +32,15 @@ CONF_MODEL = "model"
 CONF_SDK = "android_sdk"
 CONF_IP = "ip"
 
+# --- auth method: SMS/SNC (default) vs GRIC ---
+CONF_AUTH_METHOD = "auth_method"
+AUTH_SMS = "sms"
+AUTH_GRIC = "gric"
+# GRIC entry: owner-pasted refreshToken + per-car x-vehicle-identifier
+CONF_GRIC_REFRESH_TOKEN = "gric_refresh_token"
+CONF_GRIC_ACCESS_TOKEN = "gric_access_token"
+CONF_VEHICLE_IDENTIFIER = "vehicle_identifier"
+
 DEFAULT_REGION = "86"
 DEFAULT_MODEL = "Pixel 6"
 DEFAULT_SDK = "34"

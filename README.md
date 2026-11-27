@@ -44,11 +44,31 @@ updates) are in [`docs/`](docs/):
 Copy `custom_components/zeekr_cn/` into your HA `config/custom_components/`, restart, then add
 the integration from the UI. `pycryptodome` is installed automatically from the manifest.
 
-## Accounts
+## Authentication — two gateways
 
-Zeekr allows roughly one app session per account, so logging in here can sign the phone app out.
-For a headless setup, share the car to a **second account** and use that — reads of a shared car
-work fine. Some remote commands may require the **owner** account.
+When you add the integration you pick one:
+
+### 1. Phone + SMS (SNC gateway) — easiest
+Enter your phone number and the SMS code. The integration mints a JWT and exchanges it into a TSP
+session. Zeekr allows roughly one app session per account, so this can sign the phone app out — for
+a headless setup, share the car to a **second account** and use that (reads of a shared car work;
+some commands may require the **owner** account).
+
+### 2. GRIC refreshToken (the gateway the official app uses)
+No SMS. You paste two values captured from the official app, and the integration talks to GRIC
+(`gric-*.geely.com`) — which serves shared cars without the SNC `079001` refusals:
+
+- **refreshToken** — an RS256 JWT. It is the seed for everything; the server **rotates** it on each
+  refresh and the integration persists the new one automatically. Capture it from the app's traffic
+  (e.g. an HTTPS proxy on `/ms-midground-user/.../user/auth/refresh/token`) or app storage.
+- **x-vehicle-identifier** — a per-car, ~44-char base64 capability token the gateway decrypts. It
+  is **not derivable offline** — copy it from a captured per-vehicle request header. Without it,
+  the vehicle list still loads but status/commands return `00A06`. You can add it later in *Options*.
+
+The signing scheme (HMAC-SHA256 v2.1) and endpoints are in
+[`docs/RE_PLAYBOOK.md`](docs/RE_PLAYBOOK.md) and ported from
+[`RexzeLu/zeekr_ha`](https://github.com/RexzeLu/zeekr_ha), which also documents how to capture
+these values.
 
 ## Credits
 

@@ -2,6 +2,13 @@
   "config": {
     "step": {
       "user": {
+        "title": "Zeekr China — choose login",
+        "menu_options": {
+          "sms": "Phone + SMS (SNC gateway)",
+          "gric": "GRIC refreshToken (official-app gateway)"
+        }
+      },
+      "sms": {
         "title": "Zeekr China — phone login",
         "description": "Enter the phone number registered in the 极氪 (zeekrlife) app. An SMS code will be sent.",
         "data": {
@@ -13,16 +20,25 @@
         "title": "Zeekr China — SMS code",
         "description": "Enter the 6-digit code just sent by SMS.",
         "data": { "sms_code": "SMS verification code" }
+      },
+      "gric": {
+        "title": "Zeekr China — GRIC token",
+        "description": "Paste the GRIC refreshToken captured from the official app (an RS256 JWT). Optionally paste the car's x-vehicle-identifier now (required for status/commands; you can add it later in Options). See the README for how to capture them.",
+        "data": {
+          "gric_refresh_token": "GRIC refreshToken",
+          "vehicle_identifier": "x-vehicle-identifier (optional)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Could not reach the Zeekr gateway.",
       "send_sms_failed": "The server rejected the SMS request (check the number).",
       "invalid_code": "That verification code is wrong.",
-      "expired": "That verification code has expired — start again to get a new one."
+      "expired": "That verification code has expired — start again to get a new one.",
+      "gric_token_rejected": "The GRIC refreshToken was rejected — capture a fresh one."
     },
     "abort": {
-      "already_configured": "This phone number is already configured."
+      "already_configured": "This account is already configured."
     }
   }
 }

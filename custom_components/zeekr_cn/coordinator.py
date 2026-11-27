@@ -14,7 +14,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_JWT, CONF_UTDID, UPDATE_INTERVAL_SECONDS
+from .const import (
+    AUTH_GRIC, CONF_AUTH_METHOD, CONF_GRIC_ACCESS_TOKEN, CONF_GRIC_REFRESH_TOKEN,
+    CONF_JWT, CONF_UTDID, CONF_VEHICLE_IDENTIFIER, UPDATE_INTERVAL_SECONDS,
+)
+from .gric import ZeekrGricClient, ZeekrGricError
 from .tsp import ZeekrTSPClient, ZeekrTSPError
 
 _LOGGER = logging.getLogger(__name__)
@@ -111,49 +115,75 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=UPDATE_INTERVAL_SECONDS),
         )
         self.entry = entry
-        self.client = ZeekrTSPClient(
-            jwt_token=entry.data.get(CONF_JWT, ""),
-            device_id=entry.data.get(CONF_UTDID, ""),
-        )
+        self.is_gric = entry.data.get(CONF_AUTH_METHOD) == AUTH_GRIC
+        if self.is_gric:
+            self.client = ZeekrGricClient(
+                refresh_token=entry.data.get(CONF_GRIC_REFRESH_TOKEN, ""),
+                vehicle_identifier=entry.data.get(CONF_VEHICLE_IDENTIFIER, ""),
+                device_id=entry.data.get(CONF_UTDID),
+                access_token=entry.data.get(CONF_GRIC_ACCESS_TOKEN, ""),
+            )
+        else:
+            self.client = ZeekrTSPClient(
+                jwt_token=entry.data.get(CONF_JWT, ""),
+                device_id=entry.data.get(CONF_UTDID, ""),
+            )
         self._logged_in = False
         self.vehicles: list[dict] = []
 
     # ----- polling -----
     def _ensure_login(self) -> None:
-        if not self._logged_in or not self.client.gw3_access:
+        if not self._logged_in:
             self.client.login()
             self.vehicles = self.client.vehicle_list()
             self._logged_in = True
+
+    def _persist_gric_tokens(self) -> None:
+        """GRIC rotates its refresh token on every refresh — save it back to the entry."""
+        if not self.is_gric:
+            return
+        t = self.client.tokens()
+        d = self.entry.data
+        if (d.get(CONF_GRIC_REFRESH_TOKEN) != t["gric_refresh_token"]
+                or d.get(CONF_GRIC_ACCESS_TOKEN) != t["gric_access_token"]):
+            self.hass.config_entries.async_update_entry(self.entry, data={
+                **d, CONF_GRIC_REFRESH_TOKEN: t["gric_refresh_token"],
+                CONF_GRIC_ACCESS_TOKEN: t["gric_access_token"],
+            })
 
     def _poll(self) -> dict:
         self._ensure_login()
         out: dict[str, dict] = {}
         for v in self.vehicles:
-            vin = v.get("vin")
+            vin = v.get("vin") or v.get("vinCode")
             if not vin:
                 continue
             try:
                 status = parse_status(self.client.vehicle_status(vin))
-            except ZeekrTSPError as err:
+            except (ZeekrTSPError, ZeekrGricError) as err:
                 _LOGGER.warning("status %s refused: %s", vin, err)
                 status = {"error": str(err)}
+            plate = v.get("plateNo") or v.get("licensePlate")
             status["meta"] = {
-                "vin": vin, "plate": v.get("plateNo"),
-                "model": v.get("appModelCode"), "is_owner": v.get("isOwner"),
-                "nickname": v.get("nickName") or v.get("plateNo") or vin,
+                "vin": vin, "plate": plate,
+                "model": v.get("appModelCode") or v.get("seriesName") or v.get("vehicleModel"),
+                "is_owner": v.get("isOwner"),
+                "nickname": v.get("nickName") or plate or vin,
             }
             out[vin] = status
         return out
 
     async def _async_update_data(self) -> dict:
         try:
-            return await self.hass.async_add_executor_job(self._poll)
-        except ZeekrTSPError as err:
+            data = await self.hass.async_add_executor_job(self._poll)
+        except (ZeekrTSPError, ZeekrGricError) as err:
             self._logged_in = False
-            raise UpdateFailed(f"Zeekr TSP error: {err}") from err
+            raise UpdateFailed(f"Zeekr auth error: {err}") from err
         except Exception as err:  # noqa: BLE001
             self._logged_in = False
             raise UpdateFailed(f"Zeekr transport error: {err}") from err
+        self._persist_gric_tokens()
+        return data
 
     # ----- commands -----
     def _command(self, vin, command, service_id, params):
@@ -167,8 +197,9 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             self._command, vin, command, service_id, params
         )
         code = str((res or {}).get("code"))
-        if code not in ("000000", "1000"):
+        if code not in ("000000", "1000", "0"):
             raise ZeekrTSPError(code, (res or {}).get("msg") or "command rejected")
+        self._persist_gric_tokens()
         if optimistic and self.data and vin in self.data:
             self.data[vin].update(optimistic)
             self.async_update_listeners()
