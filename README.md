@@ -65,10 +65,10 @@ No SMS. You paste two values captured from the official app, and the integration
   is **not derivable offline** — copy it from a captured per-vehicle request header. Without it,
   the vehicle list still loads but status/commands return `00A06`. You can add it later in *Options*.
 
-The signing scheme (HMAC-SHA256 v2.1) and endpoints are in
-[`docs/RE_PLAYBOOK.md`](docs/RE_PLAYBOOK.md) and ported from
-[`RexzeLu/zeekr_ha`](https://github.com/RexzeLu/zeekr_ha), which also documents how to capture
-these values.
+**How to capture these two values:** see [`docs/GRIC_CAPTURE.md`](docs/GRIC_CAPTURE.md)
+(Reqable on a rooted phone + SSL-pinning bypass, or reading them from app storage). The signing
+scheme (HMAC-SHA256 v2.1) and endpoints are in [`docs/RE_PLAYBOOK.md`](docs/RE_PLAYBOOK.md); the
+work is cross-checked against [`RexzeLu/zeekr_ha`](https://github.com/RexzeLu/zeekr_ha).
 
 ## Credits
 
