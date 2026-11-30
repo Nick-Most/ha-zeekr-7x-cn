@@ -1,0 +1,132 @@
+"""Test bootstrap: import the component without a real Home Assistant install.
+
+The tests here exercise pure protocol/plumbing logic (GW3 token lifecycle and
+config-entry persistence), so Home Assistant is stubbed rather than installed.
+If a real `homeassistant` is importable it is used as-is and nothing is stubbed.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+import types
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+COMPONENT = REPO_ROOT / "custom_components" / "zeekr_cn"
+
+
+def _stub_homeassistant() -> None:
+    """Register the handful of HA names the modules under test import."""
+    try:  # a real install wins
+        import homeassistant.helpers.update_coordinator  # noqa: F401
+        return
+    except ImportError:
+        pass
+
+    def mod(name, **attrs):
+        m = types.ModuleType(name)
+        m.__dict__.update(attrs)
+        sys.modules[name] = m
+        return m
+
+    class _Platform(str):
+        pass
+
+    for name in ("SENSOR", "BINARY_SENSOR", "DEVICE_TRACKER", "CLIMATE", "LOCK",
+                 "SWITCH", "COVER", "BUTTON", "SELECT"):
+        setattr(_Platform, name, _Platform(name.lower()))
+
+    class DataUpdateCoordinator:
+        def __init__(self, hass, logger, name=None, update_interval=None):
+            self.hass = hass
+            self.logger = logger
+            self.name = name
+            self.update_interval = update_interval
+            self.data = None
+
+        def async_update_listeners(self):
+            pass
+
+        async def async_request_refresh(self):
+            pass
+
+    class UpdateFailed(Exception):
+        pass
+
+    mod("homeassistant")
+    mod("homeassistant.config_entries", ConfigEntry=object)
+    mod("homeassistant.const", Platform=_Platform)
+    mod("homeassistant.core", HomeAssistant=object)
+    mod("homeassistant.helpers")
+    mod("homeassistant.helpers.update_coordinator",
+        DataUpdateCoordinator=DataUpdateCoordinator, UpdateFailed=UpdateFailed)
+
+
+def _register_component_package() -> None:
+    """Expose `zeekr_cn.*` as a package WITHOUT running its __init__.
+
+    The real __init__ pulls in HA platform machinery that these tests do not
+    need; a synthetic parent module lets us import the submodules directly.
+    """
+    if "zeekr_cn" in sys.modules:
+        return
+    pkg = types.ModuleType("zeekr_cn")
+    pkg.__path__ = [str(COMPONENT)]
+    sys.modules["zeekr_cn"] = pkg
+
+
+_stub_homeassistant()
+_register_component_package()
+
+
+# --------------------------------------------------------------------------
+# shared helpers
+# --------------------------------------------------------------------------
+@pytest.fixture
+def jwt():
+    """Build an unsigned JWT whose `exp` is `offset` seconds from now."""
+    def _jwt(offset: float) -> str:
+        def seg(obj):
+            import base64
+            return base64.urlsafe_b64encode(json.dumps(obj).encode()).decode().rstrip("=")
+        return f"{seg({'alg': 'RS256'})}.{seg({'exp': int(time.time() + offset)})}.sig"
+    return _jwt
+
+
+class Resp:
+    """Stand-in for a requests.Response."""
+
+    def __init__(self, payload, status: int = 200):
+        self._payload = payload
+        self.status_code = status
+        self.text = json.dumps(payload)
+
+    def json(self):
+        return self._payload
+
+
+class FakeSession:
+    """Scripted requests.Session: pops one handler per call, records everything."""
+
+    def __init__(self, script=None):
+        self.script = list(script or [])
+        self.calls: list[dict] = []
+
+    def request(self, method, url, params=None, data=None, headers=None, timeout=None):
+        self.calls.append({
+            "method": method,
+            "path": url.split(".com", 1)[1],
+            "headers": headers,
+            "body": json.loads(data) if data else None,
+            "params": params,
+        })
+        assert self.script, f"unscripted request: {method} {url}"
+        return self.script.pop(0)(self.calls[-1])
+
+
+@pytest.fixture
+def fake_session():
+    return FakeSession

@@ -16,7 +16,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     AUTH_GRIC, CONF_AUTH_METHOD, CONF_GRIC_ACCESS_TOKEN, CONF_GRIC_REFRESH_TOKEN,
-    CONF_JWT, CONF_UTDID, CONF_VEHICLE_IDENTIFIER, UPDATE_INTERVAL_SECONDS,
+    CONF_JWT, CONF_TSP_ACCESS_TOKEN, CONF_TSP_REFRESH_TOKEN, CONF_UTDID,
+    CONF_VEHICLE_IDENTIFIER, UPDATE_INTERVAL_SECONDS,
 )
 from .gric import ZeekrGricClient, ZeekrGricError
 from .tsp import ZeekrTSPClient, ZeekrTSPError
@@ -127,6 +128,8 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             self.client = ZeekrTSPClient(
                 jwt_token=entry.data.get(CONF_JWT, ""),
                 device_id=entry.data.get(CONF_UTDID, ""),
+                access_token=entry.data.get(CONF_TSP_ACCESS_TOKEN, ""),
+                refresh_token=entry.data.get(CONF_TSP_REFRESH_TOKEN, ""),
             )
         self._logged_in = False
         self.vehicles: list[dict] = []
@@ -138,21 +141,25 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             self.vehicles = self.client.vehicle_list()
             self._logged_in = True
 
-    def _persist_gric_tokens(self) -> None:
-        """GRIC rotates its refresh token on every refresh — save it back to the entry."""
-        if not self.is_gric:
-            return
+    def _persist_tokens(self) -> None:
+        """Both gateways rotate their refresh token on every refresh — save the new
+        pair back to the entry, or the session is lost on the next restart."""
         t = self.client.tokens()
         d = self.entry.data
-        if (d.get(CONF_GRIC_REFRESH_TOKEN) != t["gric_refresh_token"]
-                or d.get(CONF_GRIC_ACCESS_TOKEN) != t["gric_access_token"]):
-            self.hass.config_entries.async_update_entry(self.entry, data={
-                **d, CONF_GRIC_REFRESH_TOKEN: t["gric_refresh_token"],
-                CONF_GRIC_ACCESS_TOKEN: t["gric_access_token"],
-            })
+        if self.is_gric:
+            new = {CONF_GRIC_REFRESH_TOKEN: t["gric_refresh_token"],
+                   CONF_GRIC_ACCESS_TOKEN: t["gric_access_token"]}
+        else:
+            new = {CONF_TSP_REFRESH_TOKEN: t["tsp_refresh_token"],
+                   CONF_TSP_ACCESS_TOKEN: t["tsp_access_token"]}
+        if any(d.get(k) != v for k, v in new.items()):
+            self.hass.config_entries.async_update_entry(self.entry, data={**d, **new})
 
     def _poll(self) -> dict:
         self._ensure_login()
+        if not self.is_gric:
+            # cheap: decodes the JWT exp, only hits the network with <1 day left
+            self.client.ensure_fresh()
         out: dict[str, dict] = {}
         for v in self.vehicles:
             vin = v.get("vin") or v.get("vinCode")
@@ -182,7 +189,10 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         except Exception as err:  # noqa: BLE001
             self._logged_in = False
             raise UpdateFailed(f"Zeekr transport error: {err}") from err
-        self._persist_gric_tokens()
+        finally:
+            # a refresh may have rotated the pair before the failure: the old
+            # refresh token is already dead, so save the new one either way
+            self._persist_tokens()
         return data
 
     # ----- commands -----
@@ -193,13 +203,15 @@ class ZeekrCoordinator(DataUpdateCoordinator):
     async def async_command(self, vin: str, command: str, service_id: str,
                             params: list[dict], optimistic: dict | None = None) -> dict:
         """Send a remote command (serviceId + serviceParameters) and refresh soon after."""
-        res = await self.hass.async_add_executor_job(
-            self._command, vin, command, service_id, params
-        )
+        try:
+            res = await self.hass.async_add_executor_job(
+                self._command, vin, command, service_id, params
+            )
+        finally:
+            self._persist_tokens()
         code = str((res or {}).get("code"))
         if code not in ("000000", "1000", "0"):
             raise ZeekrTSPError(code, (res or {}).get("msg") or "command rejected")
-        self._persist_gric_tokens()
         if optimistic and self.data and vin in self.data:
             self.data[vin].update(optimistic)
             self.async_update_listeners()

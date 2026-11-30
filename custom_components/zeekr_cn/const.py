@@ -40,6 +40,10 @@ AUTH_GRIC = "gric"
 CONF_GRIC_REFRESH_TOKEN = "gric_refresh_token"
 CONF_GRIC_ACCESS_TOKEN = "gric_access_token"
 CONF_VEHICLE_IDENTIFIER = "vehicle_identifier"
+# SMS/SNC entry: the GW3 token pair, so a restart (or a kicked GW1 jwt) does not
+# force a new SMS login. The refresh token ROTATES -- persist it every time.
+CONF_TSP_ACCESS_TOKEN = "tsp_access_token"
+CONF_TSP_REFRESH_TOKEN = "tsp_refresh_token"
 
 DEFAULT_REGION = "86"
 DEFAULT_MODEL = "Pixel 6"

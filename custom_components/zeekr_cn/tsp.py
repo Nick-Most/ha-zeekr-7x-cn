@@ -25,6 +25,8 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
+import threading
 import time
 import uuid
 
@@ -52,6 +54,17 @@ _CA_SECRET = (
 
 SUCCESS_CODES = {"000000", "1000"}
 
+_LOGGER = logging.getLogger(__name__)
+
+# GW3 auth endpoints
+PATH_SNC_LOGIN = "/ms-user-auth/v1.0/auth/login"
+PATH_SNC_REFRESH = "/ms-user-auth/v1.0/auth/refreshToken"
+
+# Envelope codes that mean "this access token is dead" -> refresh once and retry.
+#   4010101 TOKEN_FAILED   4010103 TOKEN_EXPIRE
+#   4010201 TOKEN_KICK (logged in on another device)   4010202 TOKEN_OFF
+TOKEN_ERROR_CODES = {"4010101", "4010103", "4010201", "4010202"}
+
 # --- remote-control serviceIds (from app/docs) ---
 SERVICE_AC = "ZAF"          # climate / A/C
 SERVICE_LOCK = "RDL"        # door lock
@@ -74,6 +87,23 @@ def _ts() -> str:
     return str(int(time.time() * 1000))
 
 
+def _jwt_exp(token: str) -> float | None:
+    """`exp` claim (epoch seconds) of a JWT, or None if it is not a readable JWT.
+
+    No signature check -- this only schedules refreshes. The GW3 tokens are
+    Keycloak JWTs: access ~7 days, refresh ~30 days.
+    """
+    parts = (token or "").removeprefix("Bearer ").split(".")
+    if len(parts) < 2:
+        return None
+    seg = parts[1] + "=" * (-len(parts[1]) % 4)
+    try:
+        exp = json.loads(base64.urlsafe_b64decode(seg)).get("exp")
+        return float(exp) if exp is not None else None
+    except (ValueError, TypeError, base64.binascii.Error):
+        return None
+
+
 class ZeekrTSPError(Exception):
     def __init__(self, code, msg):
         super().__init__(f"{code}: {msg}")
@@ -90,7 +120,8 @@ class ZeekrTSPClient:
         "accept-language", "x-vin", "x-device-id", "x-platform",
     }
 
-    def __init__(self, jwt_token: str, device_id: str, session: requests.Session | None = None):
+    def __init__(self, jwt_token: str, device_id: str, session: requests.Session | None = None,
+                 access_token: str = "", refresh_token: str = ""):
         self.jwt = jwt_token
         self.device_id = device_id
         self.s = session or requests.Session()
@@ -98,7 +129,18 @@ class ZeekrTSPClient:
         self.gw2_user_id = ""
         self.gw2_client_id = ""
         self.gw2_refresh = ""
-        self.gw3_access = ""   # the TSP token used for all vehicle calls
+        self.gw3_access = access_token   # the TSP token used for all vehicle calls
+        self.gw3_refresh = refresh_token  # rotates on every refresh -- always persist
+        self.gw3_expires_in: int | None = None
+        self.gw3_refresh_expires_in: int | None = None
+        # One refresh at a time: the refresh token rotates, so a second concurrent
+        # refresh would spend the old one and kill the session.
+        self._refresh_lock = threading.Lock()
+
+    # ----- token persistence (the coordinator saves these back to the entry) -----
+    def tokens(self) -> dict:
+        return {"tsp_access_token": self.gw3_access,
+                "tsp_refresh_token": self.gw3_refresh}
 
     # ===================== GW1 (reuse api.py's gateway_sign) =====================
     def _gw1_sign(self):
@@ -227,7 +269,7 @@ class ZeekrTSPClient:
             return ""
         return token if token.startswith("Bearer ") else "Bearer " + token
 
-    def _gw3_headers(self, method, path, params, payload, vin="", token=""):
+    def _gw3_headers(self, method, path, params, payload, vin="", token="", auth=None):
         ts = _ts()
         nonce = str(uuid.uuid4())
         h = {
@@ -240,20 +282,42 @@ class ZeekrTSPClient:
         }
         if vin:
             h["X-VIN"] = self._encrypt_vin(vin)
-        if token:
+        if auth is not None:
+            # verbatim Authorization (refresh sends the GW1 jwt as-is, like the app)
+            if auth:
+                h["Authorization"] = auth
+        elif token:
             h["Authorization"] = self._bearer(token)
         # sign over the headers already placed (X-SIGNATURE empty at this point)
         h["X-SIGNATURE"] = self._sign_gw3(method, path, h, params, payload)
         return h
 
-    def _gw3(self, method, path, params=None, payload=None, vin="", token="") -> dict:
+    def _gw3_once(self, method, path, params, payload, vin, token, auth):
         url = f"{GW3_BASE}{path}"
-        headers = self._gw3_headers(method, path, params, payload, vin=vin, token=token)
+        headers = self._gw3_headers(method, path, params, payload, vin=vin, token=token, auth=auth)
         r = self.s.request(method, url, params=params, data=_json_body(payload), headers=headers, timeout=30)
         try:
-            return r.json()
+            return r.json(), r.status_code
         except Exception:  # noqa: BLE001
-            return {"code": str(r.status_code), "msg": r.text[:200]}
+            return {"code": str(r.status_code), "msg": r.text[:200]}, r.status_code
+
+    def _gw3(self, method, path, params=None, payload=None, vin="", token="",
+             auth=None, auto_refresh: bool = True) -> dict:
+        """Signed GW3 call. An expired/kicked access token (HTTP 401/403 or a
+        token code in the envelope) triggers one refresh and one retry."""
+        j, status = self._gw3_once(method, path, params, payload, vin, token, auth)
+        if not auto_refresh or auth is not None or not self.gw3_refresh:
+            return j
+        if status not in (401, 403) and str(j.get("code")) not in TOKEN_ERROR_CODES:
+            return j
+        used = token or self.gw3_access
+        _LOGGER.debug("GW3 %s rejected (%s/%s); refreshing token", path, status, j.get("code"))
+        if not self.refresh_tsp(rejected=used):
+            return j
+        if token and token == used:
+            token = self.gw3_access          # retry with the token we just minted
+        j, _ = self._gw3_once(method, path, params, payload, vin, token, auth)
+        return j
 
     def snc_login(self, vin: str = "") -> None:
         """Obtain the GW3 TSP accessToken from the GW1 JWT. vin optional (X-VIN)."""
@@ -263,14 +327,81 @@ class ZeekrTSPClient:
             "loginPhoneBrand": "Android", "loginPhoneModel": "Android SDK built for arm64",
             "loginSystem": "Android", "token": self._bearer(self.jwt),
         }
-        j = self._gw3("POST", "/ms-user-auth/v1.0/auth/login", payload=body, vin=vin)
+        j = self._gw3("POST", PATH_SNC_LOGIN, payload=body, vin=vin, auto_refresh=False)
         if str(j.get("code")) != "000000":
             raise ZeekrTSPError(j.get("code"), j.get("msg") or j.get("message"))
-        self.gw3_access = (j.get("data") or {}).get("accessToken", "")
+        self._store_tsp_tokens(j.get("data") or {}, PATH_SNC_LOGIN)
+
+    def _store_tsp_tokens(self, data: dict, path: str) -> None:
+        access = data.get("accessToken")
+        if not access:
+            raise ZeekrTSPError("no_token", f"no accessToken in {path} response")
+        self.gw3_access = str(access)
+        if data.get("refreshToken"):
+            self.gw3_refresh = str(data["refreshToken"])
+        for key, attr in (("expiresIn", "gw3_expires_in"),
+                          ("refreshExpiresIn", "gw3_refresh_expires_in")):
+            if data.get(key) is not None:
+                try:
+                    setattr(self, attr, int(data[key]))
+                except (TypeError, ValueError):
+                    pass
+
+    def refresh_tsp(self, rejected: str | None = None) -> bool:
+        """Rotate the GW3 token pair. Returns True if a usable access token is in hand.
+
+        `rejected` = the access token a call was refused with. If another caller
+        already replaced it, there is nothing to do -- refreshing again would
+        spend the rotated refresh token for nothing.
+
+        This works even when the GW1 jwt has been kicked, so it is the only thing
+        standing between a 7-day token and a fresh SMS login.
+        """
+        with self._refresh_lock:
+            if rejected is not None and self.gw3_access != rejected:
+                return True
+            if not (self.gw3_refresh and self.gw3_access):
+                return False
+            body = {
+                "loginDeviceType": 1, "loginDeviceId": LOGIN_DEVICE_ID,
+                "loginPhoneBrand": "Android", "loginSystem": "Android",
+                "refreshToken": self.gw3_refresh, "accessToken": self.gw3_access,
+            }
+            j = self._gw3("POST", PATH_SNC_REFRESH, payload=body,
+                          auth=self.jwt, auto_refresh=False)
+            if str(j.get("code")) != "000000":
+                raise ZeekrTSPError(j.get("code"), j.get("msg") or "refreshToken rejected")
+            self._store_tsp_tokens(j.get("data") or {}, PATH_SNC_REFRESH)
+            return True
+
+    def access_ttl(self) -> float | None:
+        """Seconds until the GW3 access token expires (None if not decodable)."""
+        exp = _jwt_exp(self.gw3_access)
+        return None if exp is None else exp - time.time()
+
+    def ensure_fresh(self, min_ttl: float = 86_400) -> bool:
+        """Refresh if the access token expires within `min_ttl` seconds."""
+        ttl = self.access_ttl()
+        if ttl is not None and ttl > min_ttl:
+            return False
+        before = self.gw3_access
+        self.refresh_tsp(rejected=before)
+        return self.gw3_access != before
 
     # ===================== orchestration =====================
     def login(self) -> None:
-        """Full chain: accessCode -> GW2 ecar -> GW3 snc_login. Populates gw3_access."""
+        """Get a usable GW3 session.
+
+        Preferred: resume from a stored access/refresh pair -- no GW1 jwt needed,
+        so it survives the phone app kicking us off the gateway. Falls back to the
+        full chain (accessCode -> GW2 ecar -> GW3 snc_login) off the stored jwt.
+        """
+        if self.gw3_access and self.gw3_refresh:
+            try:
+                self.ensure_fresh()
+                return
+            except (ZeekrTSPError, requests.RequestException) as err:
+                _LOGGER.info("TSP token resume failed (%s); falling back to full login", err)
         yikat = self.get_access_code()
         self.ecar_login(yikat)
         self.snc_login()
