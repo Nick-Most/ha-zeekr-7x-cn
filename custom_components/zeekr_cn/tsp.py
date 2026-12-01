@@ -56,6 +56,49 @@ SUCCESS_CODES = {"000000", "1000"}
 
 _LOGGER = logging.getLogger(__name__)
 
+# GW3 status endpoints. v3.0/v4.0 do not exist (00A01 "404 Not Found", probed
+# 2026-12-01); v1.0 and v2.0 both answer and each carries fields the other lacks.
+PATH_STATUS_V1 = "/ms-vehicle-status/api/v1.0/vehicle/status/latest"
+PATH_STATUS_V2 = "/ms-vehicle-status/api/v2.0/vehicle/status/latest"
+
+# v2.0 is flat (sections at the top level) and renames two of them
+_V2_SECTION_ALIASES = {"basic": "basicVehicleStatus",
+                       "additionalMaintenanceStatus": "maintenanceStatus"}
+
+
+def status_sections(doc: dict) -> dict:
+    """Normalise either status document to {section: {field: value}}."""
+    out: dict[str, dict] = {}
+    for key, val in (doc or {}).items():
+        if not isinstance(val, dict):
+            continue
+        if key == "additionalVehicleStatus":
+            for sec, fields in val.items():
+                if isinstance(fields, dict):
+                    out.setdefault(_V2_SECTION_ALIASES.get(sec, sec), {}).update(fields)
+        else:
+            out.setdefault(_V2_SECTION_ALIASES.get(key, key), {}).update(val)
+    return out
+
+
+def merge_sections(primary: dict, secondary: dict) -> dict:
+    """Union of two normalised documents; `primary` wins wherever it has a value.
+
+    Keeping v1.0 authoritative means no existing entity changes its source, and
+    v2.0 only fills gaps (loBeam/hiBeam, temStatus.powerMode, stateOfHealth,
+    per-seat heat levels) and adds sections v1.0 does not return.
+    """
+    out = {sec: dict(fields) for sec, fields in primary.items()}
+    for sec, fields in (secondary or {}).items():
+        target = out.setdefault(sec, {})
+        for key, value in fields.items():
+            if value in ("", None):
+                continue
+            if target.get(key) in ("", None):
+                target[key] = value
+    return out
+
+
 # GW3 auth endpoints
 PATH_SNC_LOGIN = "/ms-user-auth/v1.0/auth/login"
 PATH_SNC_REFRESH = "/ms-user-auth/v1.0/auth/refreshToken"
@@ -417,11 +460,41 @@ class ZeekrTSPClient:
             return d.get("list") or d.get("vehicles") or []
         return []
 
-    def vehicle_status(self, vin: str) -> dict:
-        j = self._gw3("GET", "/ms-vehicle-status/api/v1.0/vehicle/status/latest",
-                      params={"latest": "", "target": "new"}, vin=vin, token=self.gw3_access)
+    def _status_doc(self, vin: str, path: str, latest: str) -> dict | None:
+        j = self._gw3("GET", path, params={"latest": latest, "target": "new"},
+                      vin=vin, token=self.gw3_access)
         d = j.get("data")
-        return d if isinstance(d, dict) else {"_code": j.get("code"), "_msg": j.get("msg")}
+        if isinstance(d, dict) and d:
+            return d
+        _LOGGER.debug("status %s returned %s/%s", path, j.get("code"), j.get("msg"))
+        return None
+
+    def vehicle_status(self, vin: str) -> dict:
+        """Merged v1.0 + v2.0 status, reassembled into the v1.0 nested shape.
+
+        Neither version is a superset: v1.0 alone has winStatus*, doorPos*,
+        the raw tyre pressures and the 20/100 % range estimates, while v2.0 alone
+        has the beams, powerMode, battery state-of-health and seat heat levels.
+        A failure of either one is not fatal -- the other still gives a document.
+        """
+        doc1 = self._status_doc(vin, PATH_STATUS_V1, "")
+        try:
+            doc2 = self._status_doc(vin, PATH_STATUS_V2, "false")
+        except (ZeekrTSPError, requests.RequestException) as err:
+            _LOGGER.debug("v2.0 status unavailable: %s", err)
+            doc2 = None
+        if doc1 is None and doc2 is None:
+            return {"_code": "no_status", "_msg": "neither v1.0 nor v2.0 returned a document"}
+
+        merged = status_sections(doc1 or {})
+        if doc2 is not None:
+            merged = merge_sections(merged, status_sections(doc2))
+        basic = merged.pop("basicVehicleStatus", {})
+        return {
+            "basicVehicleStatus": basic,
+            "additionalVehicleStatus": merged,
+            "updateTime": (doc1 or {}).get("updateTime") or (doc2 or {}).get("updateTime"),
+        }
 
     def remote_control(self, vin: str, command: str, service_id: str, service_parameters: list | None = None) -> dict:
         payload = {"command": command, "serviceId": service_id,

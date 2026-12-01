@@ -37,6 +37,45 @@ def _num(v):
         return None
 
 
+def _empty(v) -> bool:
+    return v in ("", None)
+
+
+def _zero(v) -> bool:
+    """True for a connector/flag field that is absent or literally zero."""
+    return _empty(v) or str(v) == "0"
+
+
+# chargerState values that mean current is actually flowing into the battery.
+# The cloud's own isCharging/isPluggedIn flags are hardcoded false on this car,
+# so they cannot be used (verified 2026-12-01: charging at 5.3 kW, both false).
+CHARGING_STATES = {"2", "15", "16", "24", "28"}
+V2L_CONNECTOR = {"5", "7"}
+GEARS = {"0": "p", "1": "r", "2": "n", "3": "d"}
+USAGE_MODES = {"0": "asleep", "1": "awake", "2": "occupied", "13": "ready"}
+
+
+def charging_state(ev: dict) -> str:
+    """One readable state out of the three codes the app itself combines."""
+    ac = str(ev.get("statusOfChargerConnection") or "0")
+    dc = str(ev.get("dcDcConnectStatus") or "0")
+    cs = str(ev.get("chargerState") or "")
+    dis = str(ev.get("disChargeConnectStatus") or "0")
+    if cs == "8" or dis == "7":
+        return "v2l_active"
+    if ac in V2L_CONNECTOR:
+        return "v2l_connected"
+    if _zero(ac) and _zero(dc):
+        return "disconnected"
+    if cs in CHARGING_STATES:
+        return "charging"
+    return {
+        "3": "stopped_station", "25": "stopped_car", "4": "finished",
+        "26": "finished", "6": "scheduled", "5": "battery_conditioning",
+    }.get(cs) or ("scheduled" if str(ev.get("chargeSts") or "") in ("1", "2", "4")
+                  else "waiting_station")
+
+
 def parse_status(raw: dict) -> dict:
     """Flatten the GW3 status payload into the fields the entities use."""
     basic = (raw or {}).get("basicVehicleStatus") or {}
@@ -45,7 +84,21 @@ def parse_status(raw: dict) -> dict:
     clim = add.get("climateStatus") or {}
     safe = add.get("drivingSafetyStatus") or {}
     maint = add.get("maintenanceStatus") or {}
+    running = add.get("runningStatus") or {}
+    behaviour = add.get("drivingBehaviourStatus") or {}
+    tem = add.get("temStatus") or {}
+    main12v = maint.get("mainBatteryStatus") or {}
     pos = basic.get("position") or {}
+
+    ac_conn = ev.get("statusOfChargerConnection")
+    dc_conn = ev.get("dcDcConnectStatus")
+    plugged = (not _zero(ac_conn) and str(ac_conn) not in V2L_CONNECTOR) or not _zero(dc_conn)
+    charge_u, charge_i = _num(ev.get("chargeUAct")), _num(ev.get("chargeIAct"))
+    v2l_u, v2l_i = _num(ev.get("disChargeUAct")), _num(ev.get("disChargeIAct"))
+    ttd = _num(ev.get("timeToTargetDisCharged"))
+    tyre_warn = any(str(maint.get(f"tyre{kind}Warning{side}") or "0") != "0"
+                    for kind in ("Pre", "Temp")
+                    for side in ("Driver", "Passenger", "DriverRear", "PassengerRear"))
 
     def door_open(side):
         return safe.get(f"doorOpenStatus{side}") == "1"
@@ -60,10 +113,31 @@ def parse_status(raw: dict) -> dict:
         # energy
         "soc": _num(ev.get("chargeLevel")),
         "range_km": _num(ev.get("distanceToEmptyOnBatteryOnly")),
-        "is_charging": bool(ev.get("isCharging")),
-        "is_plugged_in": bool(ev.get("isPluggedIn")),
+        # NOT ev["isCharging"]/["isPluggedIn"] — the cloud keeps both false always
+        "is_charging": str(ev.get("chargerState") or "") in CHARGING_STATES,
+        "is_plugged_in": plugged,
+        "charging_state": charging_state(ev),
         "charger_state": ev.get("chargerState"),
         "charge_status": ev.get("chargeSts"),
+        "charge_voltage": charge_u,
+        "charge_current": charge_i,
+        "charge_power_kw": (round(charge_u * charge_i / 1000, 2)
+                            if charge_u and charge_i else None),
+        "charge_port_lid_open": str(ev.get("chargeLidDcAcStatus") or "0") == "1",
+        "scheduled_charging": str(ev.get("chargeSts") or "") in ("1", "2", "4"),
+        "cold_battery": ev.get("hvTempLevel"),
+        "battery_preheating": str(ev.get("hvBatteryPreHeatingActive")).lower() == "true",
+        "battery_soh": _num(main12v.get("stateOfHealth")) or None,
+        "battery_12v": _num(main12v.get("voltage")),
+        "range_20soc": _num(ev.get("distanceToEmptyOnBattery20Soc")),
+        "range_100soc": _num(ev.get("distanceToEmptyOnBattery100Soc")),
+        "v2l_delivering": (str(ev.get("chargerState") or "") == "8"
+                           or str(ev.get("disChargeConnectStatus") or "0") == "7"),
+        "v2l_voltage": v2l_u,
+        "v2l_current": v2l_i,
+        "v2l_power_w": (round(v2l_u * v2l_i, 1) if v2l_u and v2l_i else None),
+        # 2046/2047 is the "unknown" sentinel
+        "v2l_time_to_limit": None if ttd is None or ttd >= 2046 else ttd,
         "time_to_full_min": _num(ev.get("timeToFullyCharged")),
         "avg_consumption": _num(ev.get("averPowerConsumption")),
         # drivetrain
@@ -71,6 +145,22 @@ def parse_status(raw: dict) -> dict:
         "usage_mode": basic.get("usageMode"),
         "speed": _num(basic.get("speed")),
         "odometer": _num(maint.get("odometer")),
+        "usage_mode": USAGE_MODES.get(str(basic.get("usageMode") or ""), basic.get("usageMode")),
+        "gear": GEARS.get(str(behaviour.get("gearAutoStatus") or "")),
+        "trip_a": _num(running.get("tripMeter1")),
+        "trip_b": _num(running.get("tripMeter2")),
+        "distance_to_service": _num(maint.get("distanceToService")),
+        "days_to_service": _num(maint.get("daysToService")),
+        "tyre_warning": tyre_warn,
+        "parking_brake": str(safe.get("electricParkBrakeStatus") or "0") == "1",
+        "trunk_unlocked": str(safe.get("trunkLockStatus") or "1") == "0",
+        # v2.0-only fields (absent from v1.0; merged in by tsp.vehicle_status)
+        "awake": (str(tem.get("powerMode")) != "1" if not _empty(tem.get("powerMode")) else None),
+        "low_beam": (str(running.get("loBeam")) == "1"
+                     if not _empty(running.get("loBeam")) else None),
+        "high_beam": (str(running.get("hiBeam")) == "1"
+                      if not _empty(running.get("hiBeam")) else None),
+        "last_update": raw.get("updateTime"),
         # climate
         "ac_on": bool(clim.get("preClimateActive")),
         "cabin_temp": _num(clim.get("interiorTemp")),
@@ -84,6 +174,9 @@ def parse_status(raw: dict) -> dict:
         "door_open_rl": door_open("DriverRear"),
         "door_open_rr": door_open("PassengerRear"),
         "door_unlocked_fl": door_unlocked("Driver"),
+        "door_unlocked_fr": door_unlocked("Passenger"),
+        "door_unlocked_rl": door_unlocked("DriverRear"),
+        "door_unlocked_rr": door_unlocked("PassengerRear"),
         "trunk_open": safe.get("trunkOpenStatus") == "1",
         "frunk_open": safe.get("engineHoodOpenStatus") == "1",
         "window_open_fl": window_open("Driver"),
@@ -91,6 +184,10 @@ def parse_status(raw: dict) -> dict:
         "window_open_rl": window_open("DriverRear"),
         "window_open_rr": window_open("PassengerRear"),
         "sunroof_open": clim.get("sunroofOpenStatus") not in ("1", "", None),
+        "window_pos_fl": _num(clim.get("winPosDriver")),
+        "window_pos_fr": _num(clim.get("winPosPassenger")),
+        "window_pos_rl": _num(clim.get("winPosDriverRear")),
+        "window_pos_rr": _num(clim.get("winPosPassengerRear")),
         # tyres (pressure kPa, temp level)
         "tyre_p_fl": _num(maint.get("tyreStatusDriverRaw") or maint.get("tyreStatusDriver")),
         "tyre_p_fr": _num(maint.get("tyreStatusPassengerRaw") or maint.get("tyreStatusPassenger")),

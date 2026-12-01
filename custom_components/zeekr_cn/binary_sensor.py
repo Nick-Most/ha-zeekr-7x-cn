@@ -26,7 +26,30 @@ BINARY = (
     ("window_rl", "Window Rear-Left", "window_open_rl", DC.WINDOW),
     ("window_rr", "Window Rear-Right", "window_open_rr", DC.WINDOW),
     ("sunroof", "Sunroof", "sunroof_open", DC.WINDOW),
+    # charging
+    ("charge_cable", "Charge Cable", "is_plugged_in", DC.PLUG),
+    ("charge_port_lid", "Charge Port Lid", "charge_port_lid_open", DC.OPENING),
+    ("scheduled_charging", "Scheduled Charging", "scheduled_charging", None),
+    ("battery_preheating", "Battery Preconditioning", "battery_preheating", DC.HEAT),
+    ("v2l_delivering", "V2L Delivering", "v2l_delivering", DC.POWER),
+    # locks (on == unlocked, per the LOCK device class)
+    ("locked", "Unlocked", "central_locked_inv", DC.LOCK),
+    ("door_lock_fl", "Door Lock Front-Left", "door_unlocked_fl", DC.LOCK),
+    ("door_lock_fr", "Door Lock Front-Right", "door_unlocked_fr", DC.LOCK),
+    ("door_lock_rl", "Door Lock Rear-Left", "door_unlocked_rl", DC.LOCK),
+    ("door_lock_rr", "Door Lock Rear-Right", "door_unlocked_rr", DC.LOCK),
+    ("trunk_lock", "Trunk Lock", "trunk_unlocked", DC.LOCK),
+    # body / running
+    ("parking_brake", "Parking Brake", "parking_brake", None),
+    ("tyre_warning", "Tyre Warning", "tyre_warning", DC.PROBLEM),
+    # v2.0-only; None until the merged document carries them
+    ("awake", "Awake", "awake", None),
+    ("low_beam", "Low Beam", "low_beam", DC.LIGHT),
+    ("high_beam", "High Beam", "high_beam", DC.LIGHT),
 )
+
+# fields that are None when the cloud does not report them at all
+_TRISTATE = {"awake", "low_beam", "high_beam"}
 
 
 async def async_setup_entry(
@@ -52,5 +75,9 @@ class ZeekrBinary(ZeekrBaseEntity, BinarySensorEntity):
         d = self.data
         # LOCK device_class: on == unlocked. We store central_locked, so invert.
         if self._field == "central_locked_inv":
-            return not bool(d.get("central_locked"))
-        return bool(d.get(self._field))
+            v = d.get("central_locked")
+            return None if v is None else not bool(v)
+        value = d.get(self._field)
+        if self._field in _TRISTATE:
+            return None if value is None else bool(value)
+        return bool(value)

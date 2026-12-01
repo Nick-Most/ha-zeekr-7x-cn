@@ -1,0 +1,172 @@
+{
+ "additionalMaintenanceStatus": {
+  "brakeFluidLevelStatus": "3",
+  "daysToService": "314",
+  "distanceToService": "18925",
+  "dkamModel": "00010001FFFFFFFF",
+  "odometer": "26875",
+  "stateOfHealth": "0",
+  "tracelessModeActive": "false",
+  "tyrePreWarningDriver": "0",
+  "tyrePreWarningDriverRear": "0",
+  "tyrePreWarningPassenger": "0",
+  "tyrePreWarningPassengerRear": "0",
+  "tyreStatusDriver": "278.719",
+  "tyreStatusDriverRear": "267.735",
+  "tyreStatusPassenger": "273.227",
+  "tyreStatusPassengerRear": "266.362",
+  "tyreTempDriver": "5",
+  "tyreTempDriverRear": "6",
+  "tyreTempPassenger": "5",
+  "tyreTempPassengerRear": "5",
+  "tyreTempWarningDriver": "0",
+  "tyreTempWarningDriverRear": "0",
+  "tyreTempWarningPassenger": "0",
+  "tyreTempWarningPassengerRear": "0",
+  "washerFluidLevelStatus": "0"
+ },
+ "basic": {
+  "carMode": "0",
+  "distanceToEmpty": "0",
+  "engineStatus": "1",
+  "parkComfortState": "0",
+  "position": {
+   "carLocatorStatUploadEn": "true",
+   "latitude": "**REDACTED**",
+   "longitude": "**REDACTED**",
+   "marsCoordinates": "false",
+   "posCanBeTrusted": "false"
+  },
+  "repairModeActive": "false",
+  "speed": "0",
+  "strangerModeActive": "false",
+  "usageMode": "1",
+  "vstdModeStatus": "2"
+ },
+ "climateStatus": {
+  "activeStatus": "1",
+  "airBlowerActive": "false",
+  "climateOverHeatProActive": "false",
+  "currentTemperature": "0",
+  "curtainPos": "100",
+  "defrost": "false",
+  "drvHeatLv": "0",
+  "drvVentDetail": "0",
+  "fragActive": "0",
+  "fragItems": [
+   {
+    "activated": 0,
+    "code": 1,
+    "id": 1,
+    "level": 0,
+    "residueTime": 0
+   },
+   {
+    "activated": 0,
+    "code": 0,
+    "id": 2,
+    "level": 0,
+    "residueTime": 511
+   },
+   {
+    "activated": 0,
+    "code": 0,
+    "id": 3,
+    "level": 0,
+    "residueTime": 511
+   }
+  ],
+  "fragNumber": "3",
+  "interiorTemp": "15.8",
+  "lrdHeatLv": "0",
+  "lrdVentDetail": "0",
+  "passHeatLv": "0",
+  "passVentDetail": "0",
+  "preClimateActive": "false",
+  "rlHeatLv": "0",
+  "rlVentDetail": "0",
+  "rrHeatLv": "0",
+  "rrVentDetail": "0",
+  "rrdHeatLv": "0",
+  "rrdVentDetail": "0",
+  "steerWhlHeatingSts": "2",
+  "storageBoxStatus": [
+   {
+    "id": 3,
+    "status": 1
+   }
+  ],
+  "sunCurtainRearPos": "101",
+  "sunroofOpenStatus": "1",
+  "sunroofPos": "101",
+  "temperatureUpdateTime": "1796084800775",
+  "winPosDriver": "0",
+  "winPosDriverRear": "0",
+  "winPosPassenger": "0",
+  "winPosPassengerRear": "0"
+ },
+ "drivingBehaviourStatus": {
+  "gearAutoStatus": "0"
+ },
+ "drivingSafetyStatus": {
+  "centralLockingStatus": "1",
+  "doorLockStatusDriver": "1",
+  "doorLockStatusDriverRear": "1",
+  "doorLockStatusPassenger": "1",
+  "doorLockStatusPassengerRear": "1",
+  "doorOpenStatusDriver": "0",
+  "doorOpenStatusDriverRear": "0",
+  "doorOpenStatusPassenger": "0",
+  "doorOpenStatusPassengerRear": "0",
+  "electricParkBrakeStatus": "1",
+  "engineHoodOpenStatus": "0",
+  "tankFlapStatus": "0",
+  "trunkLockStatus": "1",
+  "trunkOpenStatus": "0"
+ },
+ "electricVehicleStatus": {
+  "averPowerConsumption": "0.0",
+  "campingModeActive": "false",
+  "chargeIAct": "23.8",
+  "chargeLevel": "67.0",
+  "chargeLidAcStatus": "2",
+  "chargeLidDcAcStatus": "1",
+  "chargeSts": "3",
+  "chargeUAct": "225.0",
+  "chargerState": "2",
+  "dcChargeIAct": "-1638.0",
+  "dcChargePileIAct": "0.0",
+  "dcChargePileUAct": "0.0",
+  "dcDcConnectStatus": "0",
+  "disChargeConnectStatus": "3",
+  "disChargeIAct": "0.0",
+  "disChargeUAct": "0.0",
+  "distanceToEmptyOnBatteryOnly": "354",
+  "hvBatteryHTMStatus": "0",
+  "hvBatteryOptimizeFlag": "0",
+  "hvBatteryPreHeatingActive": "false",
+  "hvTempLevel": "0",
+  "statusOfChargerConnection": "3",
+  "timeToFullyCharged": "183",
+  "timeToTargetDisCharged": "2047"
+ },
+ "pollutionStatus": {
+  "interiorPM25Level": "0"
+ },
+ "runningStatus": {
+  "avgSpeed": "0",
+  "engineCoolantLevelStatus": "3",
+  "engineEnableRunning": "false",
+  "hiBeam": "0",
+  "hwl": "0",
+  "loBeam": "0",
+  "tripMeter1": "6875.5",
+  "tripMeter2": "0.0",
+  "trunIndrLe": "0",
+  "trunIndrRi": "0"
+ },
+ "temStatus": {
+  "powerMode": "0"
+ },
+ "updateTime": 1796084825773
+}

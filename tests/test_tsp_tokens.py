@@ -18,6 +18,19 @@ def client(fake_session, script=None, **kw):
     return T.ZeekrTSPClient(GW1_JWT, "dev-1", session=sess, **kw), sess
 
 
+STATUS_PATH = "/ms-vehicle-status/api/v1.0/vehicle/status/latest"
+
+
+def status_call(c, vin="LVTDxxx"):
+    """One signed vehicle call — the unit the retry logic wraps.
+
+    Not ZeekrTSPClient.vehicle_status(): that deliberately issues two requests
+    (v1.0 + v2.0), which would confuse a test about retrying a single one.
+    """
+    return c._gw3("GET", STATUS_PATH, params={"latest": "", "target": "new"},
+                  vin=vin, token=c.gw3_access)
+
+
 def ok_refresh(access, refresh="refresh-NEW", **extra):
     return lambda call: Resp({"code": "000000",
                               "data": {"accessToken": access, "refreshToken": refresh, **extra}})
@@ -111,7 +124,7 @@ class TestAutoRefresh:
             lambda call: Resp({"code": "000000", "data": {"soc": 80}}),
         ], access_token=jwt(10), refresh_token="r1")
 
-        assert c.vehicle_status("LVTDxxx") == {"soc": 80}
+        assert status_call(c)["data"] == {"soc": 80}
         assert len(sess.calls) == 3
         # the retry must carry the token we just minted, not the dead one
         assert sess.calls[2]["headers"]["Authorization"] == "Bearer " + good
@@ -124,20 +137,20 @@ class TestAutoRefresh:
             ok_refresh(jwt(WEEK), "r3"),
             lambda call: Resp({"code": "000000", "data": {"soc": 42}}),
         ], access_token=jwt(10), refresh_token="r1")
-        assert c.vehicle_status("V") == {"soc": 42}
+        assert status_call(c, "V")["data"] == {"soc": 42}
         assert len(sess.calls) == 3
 
     def test_no_refresh_token_means_no_retry(self, fake_session):
         c, sess = client(fake_session, [lambda call: Resp({"code": "4010103", "msg": "x"})],
                          access_token="a", refresh_token="")
-        c.vehicle_status("V")
+        status_call(c, "V")
         assert len(sess.calls) == 1
 
     def test_ordinary_error_is_not_retried(self, fake_session, jwt):
         """079001 (not authorised for this car) is not a token problem."""
         c, sess = client(fake_session, [lambda call: Resp({"code": "079001", "msg": "nope"})],
                          access_token=jwt(WEEK), refresh_token="r")
-        c.vehicle_status("V")
+        status_call(c, "V")
         assert len(sess.calls) == 1
 
 
