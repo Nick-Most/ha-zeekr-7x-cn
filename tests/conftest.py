@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-COMPONENT = REPO_ROOT / "custom_components" / "zeekr_cn"
+COMPONENT = REPO_ROOT / "custom_components" / "zeekr_7x_cn"
 
 
 def _stub_homeassistant() -> None:
@@ -73,16 +73,16 @@ def _stub_homeassistant() -> None:
 
 
 def _register_component_package() -> None:
-    """Expose `zeekr_cn.*` as a package WITHOUT running its __init__.
+    """Expose `zeekr_7x_cn.*` as a package WITHOUT running its __init__.
 
     The real __init__ pulls in HA platform machinery that these tests do not
     need; a synthetic parent module lets us import the submodules directly.
     """
-    if "zeekr_cn" in sys.modules:
+    if "zeekr_7x_cn" in sys.modules:
         return
-    pkg = types.ModuleType("zeekr_cn")
+    pkg = types.ModuleType("zeekr_7x_cn")
     pkg.__path__ = [str(COMPONENT)]
-    sys.modules["zeekr_cn"] = pkg
+    sys.modules["zeekr_7x_cn"] = pkg
 
 
 _stub_homeassistant()
@@ -183,7 +183,7 @@ class FakeHass:
 @pytest.fixture
 def build():
     """Make a ZeekrCoordinator wired to stub hass/entry objects."""
-    from zeekr_cn.coordinator import ZeekrCoordinator
+    from zeekr_7x_cn.coordinator import ZeekrCoordinator
 
     made = []
 

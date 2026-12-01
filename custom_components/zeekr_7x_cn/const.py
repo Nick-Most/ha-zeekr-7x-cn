@@ -1,7 +1,7 @@
 """Constants for the Zeekr (China / zeekrlife) integration."""
 from __future__ import annotations
 
-DOMAIN = "zeekr_cn"
+DOMAIN = "zeekr_7x_cn"
 
 # --- api-gw-toc.zeekrlife.com (auth gateway — fully reversed & working) ---
 BASE_URL = "https://api-gw-toc.zeekrlife.com"

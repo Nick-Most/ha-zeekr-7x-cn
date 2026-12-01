@@ -1,7 +1,7 @@
 # Zeekr zeekrlife app — Reverse-Engineering Playbook (re-run on every app update)
 
 **Purpose:** when `com.zeekrlife.mobile` updates and the HA integration breaks, follow this to
-re-derive the auth and update `zeekr_cn.py` / the custom component. This is the exact method that
+re-derive the auth and update `zeekr_7x_cn.py` / the custom component. This is the exact method that
 cracked 5.0.8-ru.60 on 2026-11-27. Keep it with the APK and the client.
 
 Everything here is **static** (no device, no root, no Frida). It worked because the critical auth
@@ -96,7 +96,7 @@ Login body fields (5.0.8): `ip`(non-empty!), `mobile`(plaintext), `password`("")
 ## 6. The TSP gateway (car telemetry/commands) — SOLVED 2026-11-27
 > SOLVED: it was NOT galaxy-api-gw-toc.geely.com. It is the GW1->GW2->GW3 token-exchange
 > chain (api.zeekrline.com + snc-tsp-api.zeekrlife.com). Full recipe in TSP_SOLVED.md; code
-> in custom_component/zeekr_cn/tsp.py. On an app update, re-verify the GW2/GW3 secrets
+> in custom_component/zeekr_7x_cn/tsp.py. On an app update, re-verify the GW2/GW3 secrets
 > (_LINE_SECRET, _SNC_SECRET, _AES_KEY/_IV, X-APP-ID, AppId) by grepping the decompiled app
 > or diffing against RexzeLu/zeekr_ha. The legacy (pre-2026-11-27) notes below are kept for history:
 Car status/control endpoints are on **`https://galaxy-api-gw-toc.geely.com/`** (`ApiHostUtil.getNewHost`),
@@ -115,7 +115,7 @@ that gateway's own signature. Until solved, car telemetry stays on the **logcat 
 (`bridge.py`).
 
 ## 7. Update the integration
-1. Patch constants/algorithm in `custom_component/zeekr_cn/api.py` (+ standalone `zeekr_cn.py`):
+1. Patch constants/algorithm in `custom_component/zeekr_7x_cn/api.py` (+ standalone `zeekr_7x_cn.py`):
    `MSE_TOKEN`, `APP_VERSION`, any changed endpoint/field/encryption.
 2. Re-run the no-SMS verify (step 4). Then a full SMS+login test on the **test account**
    (`<YOUR_PHONE>`, per user — not the primary/car account).

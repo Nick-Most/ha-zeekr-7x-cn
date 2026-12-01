@@ -77,7 +77,7 @@ class ZeekrConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("login transport error")
             else:
                 return self.async_create_entry(
-                    title=f"Zeekr {user_info.get('nickname') or self._mobile}",
+                    title=f"Zeekr 7X {user_info.get('nickname') or self._mobile}",
                     data={
                         CONF_AUTH_METHOD: AUTH_SMS,
                         CONF_MOBILE: self._mobile, CONF_REGION_CODE: self._region,
@@ -109,7 +109,7 @@ class ZeekrConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await self.async_set_unique_id(f"gric-{client.device_id}")
                 self._abort_if_unique_id_configured()
                 return self.async_create_entry(
-                    title="Zeekr (GRIC)",
+                    title="Zeekr 7X (GRIC)",
                     data={
                         CONF_AUTH_METHOD: AUTH_GRIC,
                         CONF_GRIC_REFRESH_TOKEN: t["gric_refresh_token"],

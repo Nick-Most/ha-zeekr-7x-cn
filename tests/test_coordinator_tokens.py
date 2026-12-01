@@ -7,8 +7,8 @@ import pytest
 
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from zeekr_cn import const
-from zeekr_cn.coordinator import ZeekrCoordinator, ZeekrTSPError
+from zeekr_7x_cn import const
+from zeekr_7x_cn.coordinator import ZeekrCoordinator, ZeekrTSPError
 
 
 SMS_ENTRY = {const.CONF_JWT: "jwt1", const.CONF_UTDID: "u1",

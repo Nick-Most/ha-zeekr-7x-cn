@@ -6,8 +6,8 @@ import asyncio
 import pytest
 
 from conftest import stub_reads
-import zeekr_cn.coordinator as mod
-from zeekr_cn.coordinator import EVENT_COMMAND
+import zeekr_7x_cn.coordinator as mod
+from zeekr_7x_cn.coordinator import EVENT_COMMAND
 
 
 @pytest.fixture

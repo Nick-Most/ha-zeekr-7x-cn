@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from conftest import Resp
-from zeekr_cn import tsp as T
-from zeekr_cn.coordinator import charging_state, parse_status
+from zeekr_7x_cn import tsp as T
+from zeekr_7x_cn.coordinator import charging_state, parse_status
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

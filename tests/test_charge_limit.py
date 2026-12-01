@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from conftest import Resp, stub_reads
-from zeekr_cn import tsp as T
+from zeekr_7x_cn import tsp as T
 
 
 class TestChargeLimitRead:
@@ -46,7 +46,7 @@ class TestCompletionEstimate:
         c._logged_in = True
         c.vehicles = [{"vin": "V1"}]
         stub_reads(c, charge_limit=lambda vin: 80.0)
-        import zeekr_cn.coordinator as mod
+        import zeekr_7x_cn.coordinator as mod
         c_parse = mod.parse_status
         mod.parse_status = lambda raw: dict(status)
         try:
@@ -85,7 +85,7 @@ class TestLimitThrottle:
         assert len(calls) == 1              # cached for CHARGE_LIMIT_EVERY
 
     def test_cached_limit_survives_a_failed_read(self, build):
-        from zeekr_cn.coordinator import ZeekrTSPError
+        from zeekr_7x_cn.coordinator import ZeekrTSPError
         hass, entry, c = build({"jwt_token": "j", "utdid": "u"})
         c._logged_in = True
         c.vehicles = [{"vin": "V1"}]

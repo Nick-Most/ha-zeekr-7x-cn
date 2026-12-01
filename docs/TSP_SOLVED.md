@@ -70,5 +70,5 @@ as non-owner.
   un-derivable per-car `x-vehicle-identifier` (owner pastes). Avoid — use SNC/GW3 above.
 
 ## Code
-`custom_component/zeekr_cn/tsp.py` (`ZeekrTSPClient.login / vehicle_list / vehicle_status /
+`custom_component/zeekr_7x_cn/tsp.py` (`ZeekrTSPClient.login / vehicle_list / vehicle_status /
 remote_control`) + standalone `<workdir> Wired into `coordinator.py` → sensors.

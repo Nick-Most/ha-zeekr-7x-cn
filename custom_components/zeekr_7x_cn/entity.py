@@ -19,7 +19,7 @@ class ZeekrBaseEntity(CoordinatorEntity[ZeekrCoordinator]):
         meta = (coordinator.data.get(vin) or {}).get("meta", {})
         self._attr_device_info = {
             "identifiers": {(DOMAIN, vin)},
-            "name": f"Zeekr {meta.get('nickname') or vin}",
+            "name": f"Zeekr 7X {meta.get('nickname') or vin}",
             "manufacturer": "Zeekr",
             "model": meta.get("model") or "7X",
             "serial_number": vin,

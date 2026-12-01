@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import Resp
-from zeekr_cn import tsp as T
+from zeekr_7x_cn import tsp as T
 
 
 def client(fake_session, script):

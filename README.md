@@ -1,15 +1,21 @@
-# Zeekr CN — Home Assistant integration
+# Zeekr 7X (China) — Home Assistant integration
 
-![Zeekr CN dashboard](assets/dashboard.png)
+![Zeekr 7X dashboard](assets/dashboard.png)
 
-![Zeekr CN dashboard](assets/dashboard-2.png)
+![Zeekr 7X dashboard](assets/dashboard-2.png)
 
-A native Home Assistant integration for the **China-market Zeekr app** (`com.zeekrlife.mobile`,
-phone + SMS login). It talks to Zeekr's TSP cloud directly — **no phone, no root, no bridge** —
-and gives you live telemetry **and** remote control.
+A native Home Assistant integration for the **China-market Zeekr 7X** (grey import / mainland
+car, paired with the Chinese Zeekr app `com.zeekrlife.mobile`, phone + SMS login). It talks to
+Zeekr's TSP cloud directly — **no phone, no root, no bridge** — and gives you live telemetry
+**and** remote control.
 
-> Grey-import / China-mainland cars only. This is unofficial, reverse-engineered, and may break
-> when Zeekr updates their app or backend. Use at your own risk.
+> **Scope:** developed and verified on a **Zeekr 7X with the China-mainland app and TSP
+> backend**. Other Zeekr models on the same Chinese backend (001, 009, X, 007) will probably
+> work, since the gateway and service IDs are shared — but they are untested here. The
+> **European/global Zeekr app is a different backend entirely and is not supported.**
+
+> Unofficial and reverse-engineered: it may break when Zeekr updates their app or backend.
+> Use at your own risk.
 
 ## Features
 
@@ -19,9 +25,10 @@ and gives you live telemetry **and** remote control.
 - **Closures**: 4 doors, 4 windows, trunk, frunk, sunroof, central lock, charge-lid.
 - **Remote control**: climate (A/C with target temp), defrost, steering-wheel heat, seat
   heat ×4 / vent ×2, windows, sunshade, charging, sentry, lock/unlock, flash, horn & flash.
+- **Charging**: live charge figures, charge limit, and a charge schedule in local time.
 
 Platforms: `sensor`, `binary_sensor`, `device_tracker`, `climate`, `lock`, `switch`, `cover`,
-`select`, `button`.
+`select`, `number`, `time`, `button`.
 
 ## How it works (short)
 
@@ -37,14 +44,40 @@ updates) are in [`docs/`](docs/):
 ## Install
 
 ### HACS (custom repository)
-1. HACS → ⋮ → *Custom repositories* → add this repo, category **Integration**.
-2. Install **Zeekr CN**, restart Home Assistant.
-3. Settings → Devices & Services → **Add Integration** → *Zeekr CN* → enter phone (digits only)
-   and region (`86`), then the SMS code.
+1. HACS → ⋮ → *Custom repositories* → add `https://github.com/Nick-Most/ha-zeekr-7x-cn`,
+   category **Integration**.
+2. Install **Zeekr 7X (China)**, restart Home Assistant.
+3. Settings → Devices & Services → **Add Integration** → *Zeekr 7X (China)* → enter phone
+   (digits only) and region (`86`), then the SMS code.
 
 ### Manual
-Copy `custom_components/zeekr_cn/` into your HA `config/custom_components/`, restart, then add
-the integration from the UI. `pycryptodome` is installed automatically from the manifest.
+Copy `custom_components/zeekr_7x_cn/` into your HA `config/custom_components/`, restart, then
+add the integration from the UI. `pycryptodome` is installed automatically from the manifest.
+
+### Upgrading from `zeekr_cn` (≤ 0.4.0)
+
+The integration domain changed from `zeekr_cn` to `zeekr_7x_cn`. Two ways up:
+
+**A. Clean re-add (simple).** Remove the integration from *Devices & Services*, delete
+`config/custom_components/zeekr_cn/`, install this version and add it again. Entity IDs are
+rebuilt under the new domain, so dashboards and automations referencing the old IDs need
+updating, and you log in again by SMS.
+
+**B. In-place migration (keeps entity IDs, dashboards and saved tokens).** Unique IDs are
+VIN-based and carry no domain prefix, so the registries can simply be relabelled:
+
+```bash
+ha core stop                                    # HA must not be running
+cd /config/.storage
+cp core.config_entries core.entity_registry core.device_registry /config/zeekr_backup/
+sed -i 's/zeekr_cn/zeekr_7x_cn/g' \
+    core.config_entries core.entity_registry core.device_registry
+rm -rf /config/custom_components/zeekr_cn       # then copy zeekr_7x_cn/ in its place
+ha core start
+```
+
+Back up those three files first. Entity IDs, the Lovelace dashboard and the stored access /
+refresh tokens all survive, so no new SMS login is needed.
 
 ## Authentication — two gateways
 
@@ -85,7 +118,7 @@ work is cross-checked against [`RexzeLu/zeekr_ha`](https://github.com/RexzeLu/ze
 
 Назви сутностей перекладені (`uk`, `en`) і беруться з мови Home Assistant, тому
 їх не треба підписувати руками на картках. Переклади лежать у
-`custom_components/zeekr_cn/translations/`.
+`custom_components/zeekr_7x_cn/translations/`.
 
 ## Development
 

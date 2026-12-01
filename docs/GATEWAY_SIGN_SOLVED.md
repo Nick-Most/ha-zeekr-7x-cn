@@ -49,7 +49,7 @@ def gateway_sign():
     sign  = hashlib.sha1("".join(sorted([nonce, ts, MSE])).encode()).hexdigest().upper()
     return {"x_ca_nonce": nonce, "x_ca_timestamp": ts, "x_ca_sign": sign}
 ```
-Baked into `zeekr_cn.py` → `gateway_sign()`, merged into `_base_headers()` on every call.
+Baked into `zeekr_7x_cn.py` → `gateway_sign()`, merged into `_base_headers()` on every call.
 
 ## Proof (live, no SMS sent)
 `GET https://api-gw-toc.zeekrlife.com/zeekrlife-app-user/v1/user/pub/secretConfig`

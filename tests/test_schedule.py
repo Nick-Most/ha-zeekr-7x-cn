@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from zeekr_cn import schedule as S
+from zeekr_7x_cn import schedule as S
 
 KYIV = ZoneInfo("Europe/Kyiv")
 WINTER = date(2026, 1, 15)      # Kyiv is UTC+2 -> car is +6 ahead
@@ -137,7 +137,7 @@ class TestCoordinatorSchedule:
 
     def test_a_rejected_write_raises(self, build):
         import asyncio
-        from zeekr_cn.coordinator import ZeekrTSPError
+        from zeekr_7x_cn.coordinator import ZeekrTSPError
         hass, c = self._coord(build)
         c.client.set_booking = lambda vin, setting: {"code": "046111", "msg": "nope"}
         c.client.booking = lambda vin: BOOKING
@@ -146,7 +146,7 @@ class TestCoordinatorSchedule:
 
     def test_writing_without_a_read_is_refused(self, build):
         import asyncio
-        from zeekr_cn.coordinator import ZeekrTSPError
+        from zeekr_7x_cn.coordinator import ZeekrTSPError
         hass, entry, c = build({"jwt_token": "j", "utdid": "u"})
         c._booking.clear()
         with pytest.raises(ZeekrTSPError):
@@ -166,7 +166,7 @@ class TestCoordinatorSchedule:
         assert c.data["V1"]["schedule_1_enabled"] is True
 
     def test_poll_attaches_local_times(self, build, monkeypatch):
-        import zeekr_cn.coordinator as mod
+        import zeekr_7x_cn.coordinator as mod
         hass, c = self._coord(build)
         from conftest import stub_reads
         stub_reads(c, booking=lambda vin: BOOKING)

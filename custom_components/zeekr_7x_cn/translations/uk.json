@@ -2,14 +2,14 @@
   "config": {
     "step": {
       "user": {
-        "title": "Zeekr China — choose login",
+        "title": "Zeekr 7X (China) — choose login",
         "menu_options": {
           "sms": "Phone + SMS (SNC gateway)",
           "gric": "GRIC refreshToken (official-app gateway)"
         }
       },
       "sms": {
-        "title": "Zeekr China — phone login",
+        "title": "Zeekr 7X (China) — phone login",
         "description": "Enter the phone number registered in the 极氪 (zeekrlife) app. An SMS code will be sent.",
         "data": {
           "mobile": "Mobile number (digits only, no country code)",
@@ -17,14 +17,14 @@
         }
       },
       "code": {
-        "title": "Zeekr China — SMS code",
+        "title": "Zeekr 7X (China) — SMS code",
         "description": "Enter the 6-digit code just sent by SMS.",
         "data": {
           "sms_code": "SMS verification code"
         }
       },
       "gric": {
-        "title": "Zeekr China — GRIC token",
+        "title": "Zeekr 7X (China) — GRIC token",
         "description": "Paste the GRIC refreshToken captured from the official app (an RS256 JWT). Optionally paste the car's x-vehicle-identifier now (required for status/commands; you can add it later in Options). See the README for how to capture them.",
         "data": {
           "gric_refresh_token": "GRIC refreshToken",

@@ -232,7 +232,7 @@ class ZeekrCoordinator(DataUpdateCoordinator):
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         super().__init__(
-            hass, _LOGGER, name="zeekr_cn",
+            hass, _LOGGER, name="zeekr_7x_cn",
             update_interval=timedelta(seconds=UPDATE_INTERVAL_SECONDS),
         )
         self.entry = entry
