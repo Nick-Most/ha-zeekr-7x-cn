@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from conftest import Resp
+from conftest import Resp, stub_reads
 from zeekr_cn import tsp as T
 
 
@@ -45,10 +45,7 @@ class TestCompletionEstimate:
         hass, entry, c = build({"jwt_token": "j", "utdid": "u"})
         c._logged_in = True
         c.vehicles = [{"vin": "V1"}]
-        c.client.vehicle_status = lambda vin: {}
-        c.client.charge_limit = lambda vin: 80.0
-        c.client.discharge_limit = lambda vin: None
-        c.client.qrvs = lambda vin: {}
+        stub_reads(c, charge_limit=lambda vin: 80.0)
         import zeekr_cn.coordinator as mod
         c_parse = mod.parse_status
         mod.parse_status = lambda raw: dict(status)
@@ -80,11 +77,8 @@ class TestLimitThrottle:
         hass, entry, c = build({"jwt_token": "j", "utdid": "u"})
         c._logged_in = True
         c.vehicles = [{"vin": "V1"}]
-        c.client.vehicle_status = lambda vin: {}
-        c.client.discharge_limit = lambda vin: None
-        c.client.qrvs = lambda vin: {}
         calls = []
-        c.client.charge_limit = lambda vin: (calls.append(vin), 80.0)[1]
+        stub_reads(c, charge_limit=lambda vin: (calls.append(vin), 80.0)[1])
         c._poll()
         c._poll()
         c._poll()
@@ -95,10 +89,7 @@ class TestLimitThrottle:
         hass, entry, c = build({"jwt_token": "j", "utdid": "u"})
         c._logged_in = True
         c.vehicles = [{"vin": "V1"}]
-        c.client.vehicle_status = lambda vin: {}
-        c.client.discharge_limit = lambda vin: None
-        c.client.qrvs = lambda vin: {}
-        c.client.charge_limit = lambda vin: 80.0
+        stub_reads(c, charge_limit=lambda vin: 80.0)
         assert c._poll()["V1"]["charge_limit"] == 80.0
         c._charge_limits_at = 0.0           # force a re-read
         def boom(vin):

@@ -61,7 +61,10 @@ def _stub_homeassistant() -> None:
     mod("homeassistant")
     mod("homeassistant.config_entries", ConfigEntry=object)
     mod("homeassistant.util")
-    mod("homeassistant.util.dt", utcnow=lambda: datetime.now(timezone.utc))
+    from zoneinfo import ZoneInfo
+
+    mod("homeassistant.util.dt", utcnow=lambda: datetime.now(timezone.utc),
+        DEFAULT_TIME_ZONE=ZoneInfo("Europe/Kyiv"))
     mod("homeassistant.const", Platform=_Platform)
     mod("homeassistant.core", HomeAssistant=object)
     mod("homeassistant.helpers")
@@ -193,3 +196,35 @@ def build():
     for hass in made:               # verdict tasks a test did not await
         for coro in hass.tasks:
             coro.close()
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Fail loudly on any real HTTP call.
+
+    Without this a client method a test forgot to stub quietly reaches the live
+    gateway: the test still passes, just seconds slower, and it depends on the
+    network. Make that a visible failure instead.
+    """
+    import requests
+
+    def blocked(self, method, url, *args, **kwargs):
+        raise AssertionError(
+            f"unstubbed network call: {method} {url} — stub the client method")
+
+    monkeypatch.setattr(requests.sessions.Session, "request", blocked)
+
+
+def stub_reads(coordinator, **overrides):
+    """Stub every read `_poll` makes, so no test depends on the network."""
+    defaults = {
+        "vehicle_status": lambda vin: {},
+        "charge_limit": lambda vin: None,
+        "discharge_limit": lambda vin: None,
+        "qrvs": lambda vin: {},
+        "booking": lambda vin: {},
+        "ensure_fresh": lambda *a, **k: None,
+    }
+    for name, fn in {**defaults, **overrides}.items():
+        setattr(coordinator.client, name, fn)
+    return coordinator

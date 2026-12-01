@@ -8,6 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .entity import ZeekrBaseEntity
+from .schedule import SLOT_IDS
 
 STEERING_WHEEL_DURATION = 15
 
@@ -30,6 +31,7 @@ async def async_setup_entry(
             ZeekrBatteryPreconditioningSwitch(coordinator, vin),
             ZeekrV2LSwitch(coordinator, vin),
         ]
+        ents += [ZeekrScheduleSwitch(coordinator, vin, i) for i in SLOT_IDS]
     async_add_entities(ents)
 
 
@@ -131,6 +133,37 @@ class ZeekrV2LSwitch(ZeekrBaseEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs):
         await self.send("stop", "RCS", _sp(("rcs.terminate", "2")))
+
+
+class ZeekrScheduleSwitch(ZeekrBaseEntity, SwitchEntity):
+    """One charge window. Enabling it makes the car charge only inside it."""
+
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, coordinator, vin, slot_id: int):
+        super().__init__(coordinator, vin, f"charge_schedule_{slot_id}")
+        self._attr_translation_key = f"charge_schedule_{slot_id}"
+        self._slot_id = slot_id
+
+    @property
+    def is_on(self):
+        return self.data.get(f"schedule_{self._slot_id}_enabled")
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        start = self.data.get(f"schedule_{self._slot_id}_start")
+        end = self.data.get(f"schedule_{self._slot_id}_end")
+        start_car = self.data.get(f"schedule_{self._slot_id}_start_car")
+        end_car = self.data.get(f"schedule_{self._slot_id}_end_car")
+        fmt = lambda v: v.strftime("%H:%M") if v else None  # noqa: E731
+        return {"start": fmt(start), "end": fmt(end),
+                "start_car_utc8": fmt(start_car), "end_car_utc8": fmt(end_car)}
+
+    async def async_turn_on(self, **kwargs):
+        await self.coordinator.async_set_schedule(self._vin, self._slot_id, enabled=True)
+
+    async def async_turn_off(self, **kwargs):
+        await self.coordinator.async_set_schedule(self._vin, self._slot_id, enabled=False)
 
 
 class ZeekrChargingSwitch(ZeekrBaseEntity, SwitchEntity):

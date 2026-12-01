@@ -360,6 +360,12 @@
       "battery_preconditioning": {
         "name": "Підігрів АКБ"
       },
+      "charge_schedule_1": {
+        "name": "Розклад 1"
+      },
+      "charge_schedule_2": {
+        "name": "Розклад 2"
+      },
       "charging_switch": {
         "name": "Зарядка"
       },
@@ -374,6 +380,20 @@
       },
       "v2l": {
         "name": "V2L"
+      }
+    },
+    "time": {
+      "schedule_1_end": {
+        "name": "Розклад 1 — кінець"
+      },
+      "schedule_1_start": {
+        "name": "Розклад 1 — початок"
+      },
+      "schedule_2_end": {
+        "name": "Розклад 2 — кінець"
+      },
+      "schedule_2_start": {
+        "name": "Розклад 2 — початок"
       }
     }
   }

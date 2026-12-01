@@ -22,6 +22,7 @@ from .const import (
     CONF_VEHICLE_IDENTIFIER, UPDATE_INTERVAL_SECONDS,
 )
 from .gric import ZeekrGricClient, ZeekrGricError
+from .schedule import SLOT_IDS, apply_change, slots
 from .tsp import ZeekrTSPClient, ZeekrTSPError
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,6 +37,9 @@ COMMAND_POLL_EVERY = 2.0
 COMMAND_TIMEOUT = 60.0
 COMMAND_TIMEOUT_WINDOWS = 45.0
 EVENT_COMMAND = f"{DOMAIN}_command"
+
+# The schedule only changes when somebody changes it.
+BOOKING_EVERY = 1800.0
 
 # status enum helpers (values seen on the live car)
 _OPEN = {"1"}          # door/trunk/hood open status: 1 = open
@@ -252,6 +256,8 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         self._charge_limits: dict[str, float] = {}
         self._discharge_limits: dict[str, float] = {}
         self._charge_limits_at = 0.0
+        self._booking: dict[str, dict] = {}
+        self._booking_at = 0.0
 
     # ----- polling -----
     def _ensure_login(self) -> None:
@@ -280,6 +286,9 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         refresh_limits = now - self._charge_limits_at > CHARGE_LIMIT_EVERY
         if refresh_limits:
             self._charge_limits_at = now
+        refresh_booking = now - self._booking_at > BOOKING_EVERY
+        if refresh_booking:
+            self._booking_at = now
         if not self.is_gric:
             # cheap: decodes the JWT exp, only hits the network with <1 day left
             self.client.ensure_fresh()
@@ -308,6 +317,12 @@ class ZeekrCoordinator(DataUpdateCoordinator):
                 else:
                     if dlimit:
                         self._discharge_limits[vin] = dlimit
+            if refresh_booking and hasattr(self.client, "booking"):
+                try:
+                    self._booking[vin] = self.client.booking(vin)
+                except (ZeekrTSPError, ZeekrGricError) as err:
+                    _LOGGER.debug("charge schedule for %s unavailable: %s", vin, err)
+            self._attach_schedule(status, vin)
             status["charge_limit"] = self._charge_limits.get(vin)
             status["v2l_discharge_limit"] = self._discharge_limits.get(vin)
             # live charge figures the status document does not carry
@@ -380,6 +395,37 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         # the car reflects the change after a few seconds; refresh then
         self.hass.async_create_task(self._delayed_refresh())
         return res
+
+    def _attach_schedule(self, status: dict, vin: str) -> None:
+        """Flatten the car's schedule into per-slot fields, in local time."""
+        parsed = slots(self._booking.get(vin), dt_util.DEFAULT_TIME_ZONE)
+        for slot_id in SLOT_IDS:
+            slot = parsed.get(slot_id) or {}
+            status[f"schedule_{slot_id}_enabled"] = slot.get("enabled")
+            status[f"schedule_{slot_id}_start"] = slot.get("start")
+            status[f"schedule_{slot_id}_end"] = slot.get("end")
+            status[f"schedule_{slot_id}_start_car"] = slot.get("start_car")
+            status[f"schedule_{slot_id}_end_car"] = slot.get("end_car")
+
+    async def async_set_schedule(self, vin: str, slot_id: int, **change) -> None:
+        """Write one slot. ZAZ rewrites everything, so send the whole schedule."""
+        setting = apply_change(self._booking.get(vin), dt_util.DEFAULT_TIME_ZONE,
+                               slot_id, **change)
+        if not setting["settings"]:
+            raise ZeekrTSPError("no_schedule", "the car schedule has not been read yet")
+        res = await self.hass.async_add_executor_job(self.client.set_booking, vin, setting)
+        code = str((res or {}).get("code"))
+        if code not in ("000000", "1000", "0"):
+            raise ZeekrTSPError(code, (res or {}).get("msg") or "schedule rejected")
+        # re-read so the entities show what the car actually kept
+        try:
+            self._booking[vin] = await self.hass.async_add_executor_job(
+                self.client.booking, vin)
+        except (ZeekrTSPError, ZeekrGricError) as err:
+            _LOGGER.debug("schedule re-read failed: %s", err)
+        if self.data and vin in self.data:
+            self._attach_schedule(self.data[vin], vin)
+            self.async_update_listeners()
 
     async def _await_verdict(self, vin: str, session_id: str, service_id: str,
                              command: str) -> None:

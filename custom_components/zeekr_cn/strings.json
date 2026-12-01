@@ -360,6 +360,12 @@
       "battery_preconditioning": {
         "name": "Battery Preconditioning"
       },
+      "charge_schedule_1": {
+        "name": "Charge Schedule 1"
+      },
+      "charge_schedule_2": {
+        "name": "Charge Schedule 2"
+      },
       "charging_switch": {
         "name": "Charging"
       },
@@ -374,6 +380,20 @@
       },
       "v2l": {
         "name": "V2L"
+      }
+    },
+    "time": {
+      "schedule_1_end": {
+        "name": "Schedule 1 End"
+      },
+      "schedule_1_start": {
+        "name": "Schedule 1 Start"
+      },
+      "schedule_2_end": {
+        "name": "Schedule 2 End"
+      },
+      "schedule_2_start": {
+        "name": "Schedule 2 Start"
       }
     }
   }

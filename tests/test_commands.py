@@ -5,6 +5,7 @@ import asyncio
 
 import pytest
 
+from conftest import stub_reads
 import zeekr_cn.coordinator as mod
 from zeekr_cn.coordinator import EVENT_COMMAND
 
@@ -78,10 +79,8 @@ class TestVerdict:
 class TestLiveFigures:
     def _poll(self, build, status, qrvs=None, monkeypatch=None):
         hass, c = coord(build)
-        c.client.vehicle_status = lambda vin: {}
-        c.client.charge_limit = lambda vin: 80.0
-        c.client.discharge_limit = lambda vin: 20.0
-        c.client.qrvs = lambda vin: dict(qrvs or {})
+        stub_reads(c, charge_limit=lambda vin: 80.0, discharge_limit=lambda vin: 20.0,
+                   qrvs=lambda vin: dict(qrvs or {}))
         monkeypatch.setattr(mod, "parse_status", lambda raw: dict(status))
         return c._poll()["V1"]
 
@@ -101,11 +100,9 @@ class TestLiveFigures:
 
     def test_qrvs_is_skipped_when_unplugged(self, build, monkeypatch):
         hass, c = coord(build)
-        c.client.vehicle_status = lambda vin: {}
-        c.client.charge_limit = lambda vin: 80.0
-        c.client.discharge_limit = lambda vin: 20.0
         hits = []
-        c.client.qrvs = lambda vin: hits.append(vin) or {}
+        stub_reads(c, charge_limit=lambda vin: 80.0, discharge_limit=lambda vin: 20.0,
+                   qrvs=lambda vin: hits.append(vin) or {})
         monkeypatch.setattr(mod, "parse_status", lambda raw: {"is_plugged_in": False})
         c._poll()
         assert hits == []
