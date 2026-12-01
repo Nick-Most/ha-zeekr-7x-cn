@@ -233,3 +233,24 @@ class TestParsedFields:
         d = parse_status({})
         assert d["is_charging"] is False
         assert d["battery_12v"] is None
+
+
+class TestStalePowerGating:
+    """The cloud does not zero current/power when a charge stops."""
+
+    def test_power_and_current_are_zero_when_stopped(self):
+        d = parse_status({"additionalVehicleStatus": {"electricVehicleStatus": {
+            "chargerState": "25", "statusOfChargerConnection": "3",
+            "chargeIAct": "23.8", "chargeUAct": "224.5"}}})
+        assert d["charging_state"] == "stopped_car"
+        assert d["is_charging"] is False
+        assert d["charge_power_kw"] == 0.0
+        assert d["charge_current"] == 0.0
+        assert d["charge_voltage"] == 224.5      # the grid is still there
+
+    def test_power_is_reported_while_charging(self):
+        d = parse_status({"additionalVehicleStatus": {"electricVehicleStatus": {
+            "chargerState": "2", "statusOfChargerConnection": "3",
+            "chargeIAct": "23.8", "chargeUAct": "224.5"}}})
+        assert d["charge_power_kw"] == pytest.approx(5.34, abs=0.01)
+        assert d["charge_current"] == 23.8

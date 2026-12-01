@@ -564,10 +564,11 @@ class ZeekrTSPClient:
             payload["command"] = command
         if service_parameters is not None:
             payload["setting"] = {"serviceParameters": list(service_parameters)}
-        # NOTE: the 5.0.8 app sends RCS (charging / V2L) to PATH_CHARGE_CONTROL, not
-        # here. Keeping the original route until a real command confirms which one
-        # this car accepts -- switching it blind could break a working command.
-        return self._gw3("POST", PATH_CONTROL, payload=payload, vin=vin, token=self.gw3_access)
+        # RCS (charging / V2L) goes to charge-manage, every other service to
+        # remote-control. Confirmed 2026-12-01: RCS on the remote-control path is
+        # refused by the gateway with 037000 "parameter is incorrect".
+        path = PATH_CHARGE_CONTROL if service_id == "RCS" else PATH_CONTROL
+        return self._gw3("POST", path, payload=payload, vin=vin, token=self.gw3_access)
 
     def command_result(self, vin: str, session_id: str) -> str | None:
         """One poll of a command's verdict: done / rejected, or None while pending."""

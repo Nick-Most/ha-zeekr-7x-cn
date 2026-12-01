@@ -102,6 +102,7 @@ def parse_status(raw: dict) -> dict:
     charge_u, charge_i = _num(ev.get("chargeUAct")), _num(ev.get("chargeIAct"))
     v2l_u, v2l_i = _num(ev.get("disChargeUAct")), _num(ev.get("disChargeIAct"))
     ttd = _num(ev.get("timeToTargetDisCharged"))
+    charging_now = str(ev.get("chargerState") or "") in CHARGING_STATES
     tyre_warn = any(str(maint.get(f"tyre{kind}Warning{side}") or "0") != "0"
                     for kind in ("Pre", "Temp")
                     for side in ("Driver", "Passenger", "DriverRear", "PassengerRear"))
@@ -120,15 +121,18 @@ def parse_status(raw: dict) -> dict:
         "soc": _num(ev.get("chargeLevel")),
         "range_km": _num(ev.get("distanceToEmptyOnBatteryOnly")),
         # NOT ev["isCharging"]/["isPluggedIn"] — the cloud keeps both false always
-        "is_charging": str(ev.get("chargerState") or "") in CHARGING_STATES,
+        "is_charging": charging_now,
         "is_plugged_in": plugged,
         "charging_state": charging_state(ev),
         "charger_state": ev.get("chargerState"),
         "charge_status": ev.get("chargeSts"),
+        # The cloud keeps reporting the last current/power after a charge stops
+        # (seen live: chargerState 25 with chargeIAct still 23.8 A), so gate them
+        # on actually charging. Voltage is left alone -- the grid is still there.
         "charge_voltage": charge_u,
-        "charge_current": charge_i,
+        "charge_current": charge_i if charging_now else 0.0,
         "charge_power_kw": (round(charge_u * charge_i / 1000, 2)
-                            if charge_u and charge_i else None),
+                            if charging_now and charge_u and charge_i else 0.0),
         "charge_port_lid_open": str(ev.get("chargeLidDcAcStatus") or "0") == "1",
         "scheduled_charging": str(ev.get("chargeSts") or "") in ("1", "2", "4"),
         "cold_battery": ev.get("hvTempLevel"),
