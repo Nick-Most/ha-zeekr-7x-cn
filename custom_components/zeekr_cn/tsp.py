@@ -99,8 +99,22 @@ def merge_sections(primary: dict, secondary: dict) -> dict:
     return out
 
 
-# The charge limit is NOT part of the status document; it has its own read.
+# Reads that are not part of the status document.
 PATH_CHARGE_LIMIT = "/ms-charge-manage/api/v1.0/charge/getLatestSoc"
+PATH_DISCHARGE_LIMIT = "/ms-charge-manage/api/v1.0/charge/getLatestDischargeSoc"
+PATH_BOOKING_GET = "/ms-charge-manage/api/v2.0/charge/getBookingCharge"
+PATH_BOOKING_SET = "/ms-charge-manage/api/v2.0/charge/setBookingCharge"
+PATH_QRVS = "/ms-vehicle-status/api/v1.0/vehicle/status/qrvs"
+
+# Commands. RCS (charging/V2L) is NOT on the remote-control path, it has its own.
+PATH_CONTROL = "/ms-remote-control/v1.0/remoteControl/control"
+PATH_CONTROL_RESULT = "/ms-remote-control/v1.0/remoteControl/queryProcessResult"
+PATH_CHARGE_CONTROL = "/ms-charge-manage/api/v1.0/charge/control"
+
+# queryProcessResult verdicts
+RESULT_DONE = "done"
+RESULT_REJECTED = "rejected"
+RESULT_NO_ANSWER = "no_answer"
 
 # GW3 auth endpoints
 PATH_SNC_LOGIN = "/ms-user-auth/v1.0/auth/login"
@@ -516,8 +530,52 @@ class ZeekrTSPClient:
             return None
         return value or None
 
-    def remote_control(self, vin: str, command: str, service_id: str, service_parameters: list | None = None) -> dict:
-        payload = {"command": command, "serviceId": service_id,
-                   "setting": {"serviceParameters": list(service_parameters or [])}}
-        return self._gw3("POST", "/ms-remote-control/v1.0/remoteControl/control",
-                         payload=payload, vin=vin, token=self.gw3_access)
+    def qrvs(self, vin: str) -> dict:
+        """Live charging figures the status document does not carry (speed, power)."""
+        j = self._gw3("GET", PATH_QRVS, vin=vin, token=self.gw3_access)
+        d = j.get("data")
+        return d if isinstance(d, dict) else {}
+
+    def discharge_limit(self, vin: str) -> float | None:
+        """V2L discharge floor, percent (cloud reports percent x 10); None if unset."""
+        j = self._gw3("GET", PATH_DISCHARGE_LIMIT, vin=vin, token=self.gw3_access)
+        if str(j.get("code")) != "000000":
+            return None
+        try:
+            return float((j.get("data") or {}).get("soc")) / 10 or None
+        except (TypeError, ValueError):
+            return None
+
+    def booking(self, vin: str) -> dict:
+        """Charge schedule as the car stores it. Times are in the CAR's clock."""
+        j = self._gw3("GET", PATH_BOOKING_GET, vin=vin, token=self.gw3_access)
+        d = j.get("data")
+        return d if isinstance(d, dict) else {}
+
+    def set_booking(self, vin: str, setting: dict) -> dict:
+        """ZAZ rewrites the WHOLE schedule, so `setting` must be the complete one."""
+        return self._gw3("POST", PATH_BOOKING_SET, vin=vin, token=self.gw3_access,
+                         payload={"serviceId": "ZAZ", "bookingDetailSetting": setting})
+
+    def remote_control(self, vin: str, command: str, service_id: str,
+                       service_parameters: list | None = None) -> dict:
+        payload: dict = {"serviceId": service_id}
+        if command is not None:
+            payload["command"] = command
+        if service_parameters is not None:
+            payload["setting"] = {"serviceParameters": list(service_parameters)}
+        # NOTE: the 5.0.8 app sends RCS (charging / V2L) to PATH_CHARGE_CONTROL, not
+        # here. Keeping the original route until a real command confirms which one
+        # this car accepts -- switching it blind could break a working command.
+        return self._gw3("POST", PATH_CONTROL, payload=payload, vin=vin, token=self.gw3_access)
+
+    def command_result(self, vin: str, session_id: str) -> str | None:
+        """One poll of a command's verdict: done / rejected, or None while pending."""
+        j = self._gw3("GET", PATH_CONTROL_RESULT, params={"sessionId": session_id},
+                      vin=vin, token=self.gw3_access)
+        status = str(((j.get("data") or {}) if isinstance(j.get("data"), dict) else {}).get("status"))
+        if status == "1":
+            return RESULT_DONE
+        if status == "2":
+            return RESULT_REJECTED
+        return None
