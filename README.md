@@ -255,28 +255,10 @@ add the integration from the UI. `pycryptodome` is installed automatically from 
 
 ### Upgrading from `zeekr_cn` (≤ 0.4.0)
 
-The integration domain changed from `zeekr_cn` to `zeekr_7x_cn`. Two ways up:
-
-**A. Clean re-add (simple).** Remove the integration from *Devices & Services*, delete
-`config/custom_components/zeekr_cn/`, install this version and add it again. Entity IDs are
-rebuilt under the new domain, so dashboards and automations referencing the old IDs need
-updating, and you log in again by SMS.
-
-**B. In-place migration (keeps entity IDs, dashboards and saved tokens).** Unique IDs are
-VIN-based and carry no domain prefix, so the registries can simply be relabelled:
-
-```bash
-ha core stop                                    # HA must not be running
-cd /config/.storage
-cp core.config_entries core.entity_registry core.device_registry /config/zeekr_backup/
-sed -i 's/zeekr_cn/zeekr_7x_cn/g' \
-    core.config_entries core.entity_registry core.device_registry
-rm -rf /config/custom_components/zeekr_cn       # then copy zeekr_7x_cn/ in its place
-ha core start
-```
-
-Back up those three files first. Entity IDs, the Lovelace dashboard and the stored access /
-refresh tokens all survive, so no new SMS login is needed.
+The integration domain changed from `zeekr_cn` to `zeekr_7x_cn`. Remove the integration from
+*Devices & Services*, delete `config/custom_components/zeekr_cn/`, install this version and add
+it again. Entity IDs are rebuilt under the new domain, so dashboards and automations that
+reference the old IDs need updating, and you log in again by SMS.
 
 ## Authentication — two gateways
 
@@ -597,28 +579,10 @@ TSP — вона читає статус і надсилає команди. У�
 
 ### Оновлення з `zeekr_cn` (≤ 0.4.0)
 
-Домен інтеграції змінився з `zeekr_cn` на `zeekr_7x_cn`. Є два шляхи:
-
-**A. Чисте перевстановлення (просто).** Видаліть інтеграцію в *Пристрої та служби*, видаліть
-`config/custom_components/zeekr_cn/`, встановіть цю версію й додайте знову. ID сутностей
-будуть створені наново під новим доменом, тож дашборди та автоматизації зі старими ID
-доведеться оновити, і вхід по SMS потрібен буде ще раз.
-
-**B. Міграція на місці (зберігає ID сутностей, дашборди й збережені токени).** Унікальні ID
-базуються на VIN і не містять префікса домену, тому реєстри можна просто перейменувати:
-
-```bash
-ha core stop                                    # HA має бути зупинений
-cd /config/.storage
-cp core.config_entries core.entity_registry core.device_registry /config/zeekr_backup/
-sed -i 's/zeekr_cn/zeekr_7x_cn/g' \
-    core.config_entries core.entity_registry core.device_registry
-rm -rf /config/custom_components/zeekr_cn       # далі покладіть на його місце zeekr_7x_cn/
-ha core start
-```
-
-Спершу зробіть резервну копію цих трьох файлів. ID сутностей, дашборд Lovelace і збережені
-токени доступу / оновлення лишаються, тож новий вхід по SMS не потрібен.
+Домен інтеграції змінився з `zeekr_cn` на `zeekr_7x_cn`. Видаліть інтеграцію в
+*Пристрої та служби*, видаліть `config/custom_components/zeekr_cn/`, встановіть цю версію
+й додайте знову. ID сутностей будуть створені наново під новим доменом, тож дашборди та
+автоматизації зі старими ID доведеться оновити, і вхід по SMS потрібен буде ще раз.
 
 ## Автентифікація — два шлюзи
 
