@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     AUTH_GRIC, CONF_AUTH_METHOD, CONF_GRIC_ACCESS_TOKEN, CONF_GRIC_REFRESH_TOKEN,
@@ -23,6 +25,10 @@ from .gric import ZeekrGricClient, ZeekrGricError
 from .tsp import ZeekrTSPClient, ZeekrTSPError
 
 _LOGGER = logging.getLogger(__name__)
+
+# The limit is a separate request and almost never changes, so it is not worth
+# one call per poll.
+CHARGE_LIMIT_EVERY = 1800.0
 
 # status enum helpers (values seen on the live car)
 _OPEN = {"1"}          # door/trunk/hood open status: 1 = open
@@ -230,6 +236,8 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             )
         self._logged_in = False
         self.vehicles: list[dict] = []
+        self._charge_limits: dict[str, float] = {}
+        self._charge_limits_at = 0.0
 
     # ----- polling -----
     def _ensure_login(self) -> None:
@@ -254,6 +262,10 @@ class ZeekrCoordinator(DataUpdateCoordinator):
 
     def _poll(self) -> dict:
         self._ensure_login()
+        now = time.monotonic()
+        refresh_limits = now - self._charge_limits_at > CHARGE_LIMIT_EVERY
+        if refresh_limits:
+            self._charge_limits_at = now
         if not self.is_gric:
             # cheap: decodes the JWT exp, only hits the network with <1 day left
             self.client.ensure_fresh()
@@ -267,6 +279,21 @@ class ZeekrCoordinator(DataUpdateCoordinator):
             except (ZeekrTSPError, ZeekrGricError) as err:
                 _LOGGER.warning("status %s refused: %s", vin, err)
                 status = {"error": str(err)}
+            if refresh_limits and hasattr(self.client, "charge_limit"):
+                try:
+                    limit = self.client.charge_limit(vin)
+                except (ZeekrTSPError, ZeekrGricError) as err:
+                    _LOGGER.debug("charge limit for %s unavailable: %s", vin, err)
+                else:
+                    if limit:
+                        self._charge_limits[vin] = limit
+            status["charge_limit"] = self._charge_limits.get(vin)
+            # the countdown targets the limit, so the ETA is "charged to limit"
+            minutes = status.get("time_to_full_min")
+            status["charge_complete_time"] = (
+                dt_util.utcnow() + timedelta(minutes=minutes)
+                if status.get("is_charging") and minutes else None
+            )
             plate = v.get("plateNo") or v.get("licensePlate")
             status["meta"] = {
                 "vin": vin, "plate": plate,

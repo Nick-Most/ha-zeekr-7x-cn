@@ -11,40 +11,6 @@ from zeekr_cn import const
 from zeekr_cn.coordinator import ZeekrCoordinator, ZeekrTSPError
 
 
-class FakeEntry:
-    def __init__(self, data):
-        self.data = data
-        self.entry_id = "e1"
-
-
-class FakeEntries:
-    def __init__(self):
-        self.updates: list[dict] = []
-
-    def async_update_entry(self, entry, data=None):
-        entry.data = data
-        self.updates.append(data)
-
-
-class FakeHass:
-    def __init__(self):
-        self.config_entries = FakeEntries()
-
-    async def async_add_executor_job(self, fn, *args):
-        return fn(*args)
-
-    def async_create_task(self, coro):
-        coro.close()
-
-
-@pytest.fixture
-def build():
-    def _build(data):
-        hass, entry = FakeHass(), FakeEntry(data)
-        return hass, entry, ZeekrCoordinator(hass, entry)
-    return _build
-
-
 SMS_ENTRY = {const.CONF_JWT: "jwt1", const.CONF_UTDID: "u1",
              const.CONF_TSP_ACCESS_TOKEN: "acc1", const.CONF_TSP_REFRESH_TOKEN: "ref1"}
 GRIC_ENTRY = {const.CONF_AUTH_METHOD: const.AUTH_GRIC,

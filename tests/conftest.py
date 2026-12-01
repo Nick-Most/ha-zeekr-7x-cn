@@ -56,8 +56,12 @@ def _stub_homeassistant() -> None:
     class UpdateFailed(Exception):
         pass
 
+    from datetime import datetime, timezone
+
     mod("homeassistant")
     mod("homeassistant.config_entries", ConfigEntry=object)
+    mod("homeassistant.util")
+    mod("homeassistant.util.dt", utcnow=lambda: datetime.now(timezone.utc))
     mod("homeassistant.const", Platform=_Platform)
     mod("homeassistant.core", HomeAssistant=object)
     mod("homeassistant.helpers")
@@ -130,3 +134,53 @@ class FakeSession:
 @pytest.fixture
 def fake_session():
     return FakeSession
+
+
+# --------------------------------------------------------------------------
+# coordinator harness (shared by the coordinator and charge-limit tests)
+# --------------------------------------------------------------------------
+class FakeEntry:
+    def __init__(self, data):
+        self.data = data
+        self.entry_id = "e1"
+
+
+class FakeEntries:
+    def __init__(self):
+        self.updates: list[dict] = []
+
+    def async_update_entry(self, entry, data=None):
+        entry.data = data
+        self.updates.append(data)
+
+
+class FakeHass:
+    def __init__(self):
+        self.config_entries = FakeEntries()
+
+    async def async_add_executor_job(self, fn, *args):
+        return fn(*args)
+
+    def async_create_task(self, coro):
+        coro.close()
+
+
+@pytest.fixture
+def build():
+    def _build(data):
+        hass, entry = FakeHass(), FakeEntry(data)
+        return hass, entry, ZeekrCoordinator(hass, entry)
+    return _build
+
+
+
+
+@pytest.fixture
+def build():
+    """Make a ZeekrCoordinator wired to stub hass/entry objects."""
+    from zeekr_cn.coordinator import ZeekrCoordinator
+
+    def _build(data):
+        hass, entry = FakeHass(), FakeEntry(data)
+        return hass, entry, ZeekrCoordinator(hass, entry)
+    return _build

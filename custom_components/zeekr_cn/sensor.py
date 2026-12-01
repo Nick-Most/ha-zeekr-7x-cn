@@ -89,6 +89,11 @@ SENSORS: tuple[Desc, ...] = (
          native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
          device_class=SensorDeviceClass.CURRENT, state_class=SensorStateClass.MEASUREMENT,
          value=lambda d: d.get("charge_current")),
+    Desc(key="charge_limit", name="Charge Limit", native_unit_of_measurement=PERCENTAGE,
+         icon="mdi:battery-charging-80", value=lambda d: d.get("charge_limit")),
+    Desc(key="charge_complete_time", name="Charge Complete",
+         device_class=SensorDeviceClass.TIMESTAMP, icon="mdi:battery-clock",
+         value=lambda d: d.get("charge_complete_time")),
     Desc(key="cold_battery", name="Battery Temperature Level", icon="mdi:snowflake-thermometer",
          value=lambda d: d.get("cold_battery")),
 

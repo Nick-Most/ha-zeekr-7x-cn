@@ -99,6 +99,9 @@ def merge_sections(primary: dict, secondary: dict) -> dict:
     return out
 
 
+# The charge limit is NOT part of the status document; it has its own read.
+PATH_CHARGE_LIMIT = "/ms-charge-manage/api/v1.0/charge/getLatestSoc"
+
 # GW3 auth endpoints
 PATH_SNC_LOGIN = "/ms-user-auth/v1.0/auth/login"
 PATH_SNC_REFRESH = "/ms-user-auth/v1.0/auth/refreshToken"
@@ -495,6 +498,23 @@ class ZeekrTSPClient:
             "additionalVehicleStatus": merged,
             "updateTime": (doc1 or {}).get("updateTime") or (doc2 or {}).get("updateTime"),
         }
+
+    def charge_limit(self, vin: str) -> float | None:
+        """Target state of charge, in percent, or None when not set.
+
+        The cloud reports it as percent x 10 (``"800"`` = 80 %), and 0 means the
+        car has no limit stored. This is what ``timeToFullyCharged`` counts down
+        to -- it is not time to 100 %.
+        """
+        j = self._gw3("GET", PATH_CHARGE_LIMIT, vin=vin, token=self.gw3_access)
+        if str(j.get("code")) != "000000":
+            _LOGGER.debug("getLatestSoc returned %s/%s", j.get("code"), j.get("msg"))
+            return None
+        try:
+            value = float((j.get("data") or {}).get("soc")) / 10
+        except (TypeError, ValueError):
+            return None
+        return value or None
 
     def remote_control(self, vin: str, command: str, service_id: str, service_parameters: list | None = None) -> dict:
         payload = {"command": command, "serviceId": service_id,
