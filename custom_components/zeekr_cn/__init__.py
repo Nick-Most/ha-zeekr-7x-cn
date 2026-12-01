@@ -18,6 +18,7 @@ PLATFORMS: list[Platform] = [
     Platform.COVER,
     Platform.BUTTON,
     Platform.SELECT,
+    Platform.NUMBER,
 ]
 
 

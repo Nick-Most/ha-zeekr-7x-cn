@@ -27,12 +27,14 @@ async def async_setup_entry(
             ZeekrSteeringWheelHeatSwitch(coordinator, vin),
             ZeekrSentrySwitch(coordinator, vin),
             ZeekrChargingSwitch(coordinator, vin),
+            ZeekrBatteryPreconditioningSwitch(coordinator, vin),
+            ZeekrV2LSwitch(coordinator, vin),
         ]
     async_add_entities(ents)
 
 
 class ZeekrDefrostSwitch(ZeekrBaseEntity, SwitchEntity):
-    _attr_name = "Defrost"
+    _attr_translation_key = "defrost"
     _attr_icon = "mdi:car-defrost-front"
 
     def __init__(self, coordinator, vin):
@@ -51,7 +53,7 @@ class ZeekrDefrostSwitch(ZeekrBaseEntity, SwitchEntity):
 
 
 class ZeekrSteeringWheelHeatSwitch(ZeekrBaseEntity, SwitchEntity):
-    _attr_name = "Steering Wheel Heat"
+    _attr_translation_key = "steering_wheel_heat"
     _attr_icon = "mdi:steering"
 
     def __init__(self, coordinator, vin):
@@ -74,7 +76,7 @@ class ZeekrSteeringWheelHeatSwitch(ZeekrBaseEntity, SwitchEntity):
 
 
 class ZeekrSentrySwitch(ZeekrBaseEntity, SwitchEntity):
-    _attr_name = "Sentry Mode"
+    _attr_translation_key = "sentry"
     _attr_icon = "mdi:cctv"
 
     def __init__(self, coordinator, vin):
@@ -91,8 +93,48 @@ class ZeekrSentrySwitch(ZeekrBaseEntity, SwitchEntity):
         await self.send("stop", "RSM", _sp(("rsm", "0")))
 
 
+class ZeekrBatteryPreconditioningSwitch(ZeekrBaseEntity, SwitchEntity):
+    """ZAN is sent with no `setting` block at all, unlike every other service."""
+
+    _attr_translation_key = "battery_preconditioning"
+    _attr_icon = "mdi:heat-wave"
+
+    def __init__(self, coordinator, vin):
+        super().__init__(coordinator, vin, "battery_preconditioning")
+
+    @property
+    def is_on(self):
+        return self.data.get("battery_preheating")
+
+    async def async_turn_on(self, **kwargs):
+        await self.send("start", "ZAN", None, optimistic={"battery_preheating": True})
+
+    async def async_turn_off(self, **kwargs):
+        await self.send("stop", "ZAN", None, optimistic={"battery_preheating": False})
+
+
+class ZeekrV2LSwitch(ZeekrBaseEntity, SwitchEntity):
+    """Needs the V2L adapter plugged in (connector 5/7); otherwise the car refuses."""
+
+    _attr_translation_key = "v2l"
+    _attr_icon = "mdi:power-plug-outline"
+
+    def __init__(self, coordinator, vin):
+        super().__init__(coordinator, vin, "v2l")
+
+    @property
+    def is_on(self):
+        return self.data.get("v2l_delivering")
+
+    async def async_turn_on(self, **kwargs):
+        await self.send("start", "RCS", _sp(("rcs.restart", "2")))
+
+    async def async_turn_off(self, **kwargs):
+        await self.send("stop", "RCS", _sp(("rcs.terminate", "2")))
+
+
 class ZeekrChargingSwitch(ZeekrBaseEntity, SwitchEntity):
-    _attr_name = "Charging"
+    _attr_translation_key = "charging_switch"
     _attr_icon = "mdi:ev-station"
 
     def __init__(self, coordinator, vin):

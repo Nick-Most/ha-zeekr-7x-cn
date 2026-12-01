@@ -79,6 +79,12 @@ No SMS. You paste two values captured from the official app, and the integration
 scheme (HMAC-SHA256 v2.1) and endpoints are in [`docs/RE_PLAYBOOK.md`](docs/RE_PLAYBOOK.md); the
 work is cross-checked against [`RexzeLu/zeekr_ha`](https://github.com/RexzeLu/zeekr_ha).
 
+## Мова інтерфейсу
+
+Назви сутностей перекладені (`uk`, `en`) і беруться з мови Home Assistant, тому
+їх не треба підписувати руками на картках. Переклади лежать у
+`custom_components/zeekr_cn/translations/`.
+
 ## Development
 
 ```bash

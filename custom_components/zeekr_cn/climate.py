@@ -37,7 +37,7 @@ async def async_setup_entry(
 
 class ZeekrClimate(CoordinatorEntity[ZeekrCoordinator], ClimateEntity):
     _attr_has_entity_name = True
-    _attr_name = "Climate"
+    _attr_translation_key = "climate"
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
     _attr_min_temp = 16.0

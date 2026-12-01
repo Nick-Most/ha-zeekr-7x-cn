@@ -41,7 +41,7 @@ class _ZeekrCover(ZeekrBaseEntity, CoverEntity):
 
 
 class ZeekrWindows(_ZeekrCover):
-    _attr_name = "Windows"
+    _attr_translation_key = "windows"
     _attr_device_class = CoverDeviceClass.WINDOW
     _target_value = "window"
 
@@ -59,7 +59,7 @@ class ZeekrWindows(_ZeekrCover):
 
 
 class ZeekrSunshade(_ZeekrCover):
-    _attr_name = "Sunshade"
+    _attr_translation_key = "sunshade"
     _attr_device_class = CoverDeviceClass.SHADE
     _attr_icon = "mdi:window-shutter"
     _target_value = "sunshade"

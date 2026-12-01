@@ -48,7 +48,7 @@ async def async_setup_entry(
 class ZeekrButton(ZeekrBaseEntity, ButtonEntity):
     def __init__(self, coordinator, vin, key, name, icon, command, service_id, params):
         super().__init__(coordinator, vin, key)
-        self._attr_name = name
+        self._attr_translation_key = key
         self._attr_icon = icon
         self._command = command
         self._service_id = service_id
@@ -59,7 +59,7 @@ class ZeekrButton(ZeekrBaseEntity, ButtonEntity):
 
 
 class ZeekrRefreshButton(ZeekrBaseEntity, ButtonEntity):
-    _attr_name = "Refresh"
+    _attr_translation_key = "refresh"
     _attr_icon = "mdi:refresh"
 
     def __init__(self, coordinator, vin):

@@ -20,7 +20,7 @@ async def async_setup_entry(
 
 class ZeekrTracker(CoordinatorEntity[ZeekrCoordinator], TrackerEntity):
     _attr_has_entity_name = True
-    _attr_name = "Location"
+    _attr_translation_key = "location"
     _attr_icon = "mdi:car"
 
     def __init__(self, coordinator, vin: str) -> None:

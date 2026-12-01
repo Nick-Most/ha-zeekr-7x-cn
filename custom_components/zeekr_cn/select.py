@@ -40,7 +40,7 @@ class ZeekrSeatSelect(ZeekrBaseEntity, SelectEntity):
 
     def __init__(self, coordinator, vin, key, name, code, is_heat):
         super().__init__(coordinator, vin, key)
-        self._attr_name = name
+        self._attr_translation_key = key
         self._code = code
         self._attr_icon = "mdi:car-seat-heater" if is_heat else "mdi:car-seat-cooler"
         self._current = "off"

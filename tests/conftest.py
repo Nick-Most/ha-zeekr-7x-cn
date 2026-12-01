@@ -154,25 +154,27 @@ class FakeEntries:
         self.updates.append(data)
 
 
+class FakeBus:
+    def __init__(self):
+        self.events: list[tuple[str, dict]] = []
+
+    def async_fire(self, event_type, data=None):
+        self.events.append((event_type, data or {}))
+
+
 class FakeHass:
     def __init__(self):
         self.config_entries = FakeEntries()
+        self.bus = FakeBus()
+        self.tasks = []
 
     async def async_add_executor_job(self, fn, *args):
         return fn(*args)
 
     def async_create_task(self, coro):
-        coro.close()
-
-
-@pytest.fixture
-def build():
-    def _build(data):
-        hass, entry = FakeHass(), FakeEntry(data)
-        return hass, entry, ZeekrCoordinator(hass, entry)
-    return _build
-
-
+        # keep it for the test to await deliberately instead of running it loose
+        self.tasks.append(coro)
+        return coro
 
 
 @pytest.fixture
@@ -180,7 +182,14 @@ def build():
     """Make a ZeekrCoordinator wired to stub hass/entry objects."""
     from zeekr_cn.coordinator import ZeekrCoordinator
 
+    made = []
+
     def _build(data):
         hass, entry = FakeHass(), FakeEntry(data)
+        made.append(hass)
         return hass, entry, ZeekrCoordinator(hass, entry)
-    return _build
+
+    yield _build
+    for hass in made:               # verdict tasks a test did not await
+        for coro in hass.tasks:
+            coro.close()

@@ -26,7 +26,7 @@ async def async_setup_entry(
 
 
 class ZeekrCentralLock(ZeekrBaseEntity, LockEntity):
-    _attr_name = "Doors"
+    _attr_translation_key = "doors"
 
     def __init__(self, coordinator, vin) -> None:
         super().__init__(coordinator, vin, "central_lock")
@@ -43,7 +43,7 @@ class ZeekrCentralLock(ZeekrBaseEntity, LockEntity):
 
 
 class ZeekrChargeLidLock(ZeekrBaseEntity, LockEntity):
-    _attr_name = "Charge Lid"
+    _attr_translation_key = "charge_lid"
     _attr_icon = "mdi:ev-plug-ccs2"
 
     def __init__(self, coordinator, vin) -> None:

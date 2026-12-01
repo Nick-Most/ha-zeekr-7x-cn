@@ -66,7 +66,7 @@ async def async_setup_entry(
 class ZeekrBinary(ZeekrBaseEntity, BinarySensorEntity):
     def __init__(self, coordinator, vin, key, name, field, device_class) -> None:
         super().__init__(coordinator, vin, key)
-        self._attr_name = name
+        self._attr_translation_key = key
         self._field = field
         self._attr_device_class = device_class
 

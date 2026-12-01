@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    AUTH_GRIC, CONF_AUTH_METHOD, CONF_GRIC_ACCESS_TOKEN, CONF_GRIC_REFRESH_TOKEN,
+    AUTH_GRIC, CONF_AUTH_METHOD, CONF_GRIC_ACCESS_TOKEN, CONF_GRIC_REFRESH_TOKEN, DOMAIN,
     CONF_JWT, CONF_TSP_ACCESS_TOKEN, CONF_TSP_REFRESH_TOKEN, CONF_UTDID,
     CONF_VEHICLE_IDENTIFIER, UPDATE_INTERVAL_SECONDS,
 )
@@ -29,6 +29,13 @@ _LOGGER = logging.getLogger(__name__)
 # The limit is a separate request and almost never changes, so it is not worth
 # one call per poll.
 CHARGE_LIMIT_EVERY = 1800.0
+
+# Command verdicts (queryProcessResult): the car answers within a minute,
+# windows take longer to move so they get a shorter budget in the app.
+COMMAND_POLL_EVERY = 2.0
+COMMAND_TIMEOUT = 60.0
+COMMAND_TIMEOUT_WINDOWS = 45.0
+EVENT_COMMAND = f"{DOMAIN}_command"
 
 # status enum helpers (values seen on the live car)
 _OPEN = {"1"}          # door/trunk/hood open status: 1 = open
@@ -136,6 +143,8 @@ def parse_status(raw: dict) -> dict:
         "charge_port_lid_open": str(ev.get("chargeLidDcAcStatus") or "0") == "1",
         "scheduled_charging": str(ev.get("chargeSts") or "") in ("1", "2", "4"),
         "cold_battery": ev.get("hvTempLevel"),
+        "dc_pile_voltage": _num(ev.get("dcChargePileUAct")),
+        "dc_pile_current": _num(ev.get("dcChargePileIAct")),
         "battery_preheating": str(ev.get("hvBatteryPreHeatingActive")).lower() == "true",
         "battery_soh": _num(main12v.get("stateOfHealth")) or None,
         "battery_12v": _num(main12v.get("voltage")),
@@ -241,6 +250,7 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         self._logged_in = False
         self.vehicles: list[dict] = []
         self._charge_limits: dict[str, float] = {}
+        self._discharge_limits: dict[str, float] = {}
         self._charge_limits_at = 0.0
 
     # ----- polling -----
@@ -291,7 +301,27 @@ class ZeekrCoordinator(DataUpdateCoordinator):
                 else:
                     if limit:
                         self._charge_limits[vin] = limit
+                try:
+                    dlimit = self.client.discharge_limit(vin)
+                except (ZeekrTSPError, ZeekrGricError, AttributeError) as err:
+                    _LOGGER.debug("discharge limit for %s unavailable: %s", vin, err)
+                else:
+                    if dlimit:
+                        self._discharge_limits[vin] = dlimit
             status["charge_limit"] = self._charge_limits.get(vin)
+            status["v2l_discharge_limit"] = self._discharge_limits.get(vin)
+            # live charge figures the status document does not carry
+            if status.get("is_plugged_in") and hasattr(self.client, "qrvs"):
+                try:
+                    live = self.client.qrvs(vin)
+                except (ZeekrTSPError, ZeekrGricError) as err:
+                    _LOGGER.debug("qrvs for %s unavailable: %s", vin, err)
+                else:
+                    speed = _num(live.get("chargeSpeed"))
+                    power = _num(live.get("chargePower"))
+                    status["charge_speed_kmh"] = speed if status.get("is_charging") else 0.0
+                    if power is not None and status.get("is_charging"):
+                        status["charge_power_kw"] = power
             # the countdown targets the limit, so the ETA is "charged to limit"
             minutes = status.get("time_to_full_min")
             status["charge_complete_time"] = (
@@ -340,12 +370,38 @@ class ZeekrCoordinator(DataUpdateCoordinator):
         code = str((res or {}).get("code"))
         if code not in ("000000", "1000", "0"):
             raise ZeekrTSPError(code, (res or {}).get("msg") or "command rejected")
+        session_id = ((res or {}).get("data") or {}).get("sessionId")
+        if session_id and hasattr(self.client, "command_result"):
+            self.hass.async_create_task(
+                self._await_verdict(vin, str(session_id), service_id, command))
         if optimistic and self.data and vin in self.data:
             self.data[vin].update(optimistic)
             self.async_update_listeners()
         # the car reflects the change after a few seconds; refresh then
         self.hass.async_create_task(self._delayed_refresh())
         return res
+
+    async def _await_verdict(self, vin: str, session_id: str, service_id: str,
+                             command: str) -> None:
+        """Poll queryProcessResult so a refused command is not silently a success."""
+        limit = COMMAND_TIMEOUT_WINDOWS if service_id == "RWS" else COMMAND_TIMEOUT
+        deadline = time.monotonic() + limit
+        verdict: str | None = None
+        while verdict is None and time.monotonic() < deadline:
+            await asyncio.sleep(COMMAND_POLL_EVERY)
+            try:
+                verdict = await self.hass.async_add_executor_job(
+                    self.client.command_result, vin, session_id)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("verdict poll failed: %s", err)
+        verdict = verdict or "no_answer"
+        message = f"{service_id} {command}: {verdict}"
+        if verdict == "done":
+            _LOGGER.debug("Zeekr command %s", message)
+        else:
+            _LOGGER.warning("Zeekr command %s", message)
+        self.hass.bus.async_fire(EVENT_COMMAND, {
+            "vin": vin, "service": service_id, "command": command, "result": verdict})
 
     async def _delayed_refresh(self) -> None:
         await asyncio.sleep(8)

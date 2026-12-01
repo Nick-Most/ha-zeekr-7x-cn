@@ -19,7 +19,9 @@
       "code": {
         "title": "Zeekr China — SMS code",
         "description": "Enter the 6-digit code just sent by SMS.",
-        "data": { "sms_code": "SMS verification code" }
+        "data": {
+          "sms_code": "SMS verification code"
+        }
       },
       "gric": {
         "title": "Zeekr China — GRIC token",
@@ -39,6 +41,340 @@
     },
     "abort": {
       "already_configured": "This account is already configured."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "awake": {
+        "name": "Awake"
+      },
+      "battery_preheating": {
+        "name": "Battery Preconditioning"
+      },
+      "charge_cable": {
+        "name": "Charge Cable"
+      },
+      "charge_port_lid": {
+        "name": "Charge Port Lid"
+      },
+      "charging": {
+        "name": "Charging"
+      },
+      "door_fl": {
+        "name": "Door Front-Left"
+      },
+      "door_fr": {
+        "name": "Door Front-Right"
+      },
+      "door_lock_fl": {
+        "name": "Door Lock Front-Left"
+      },
+      "door_lock_fr": {
+        "name": "Door Lock Front-Right"
+      },
+      "door_lock_rl": {
+        "name": "Door Lock Rear-Left"
+      },
+      "door_lock_rr": {
+        "name": "Door Lock Rear-Right"
+      },
+      "door_rl": {
+        "name": "Door Rear-Left"
+      },
+      "door_rr": {
+        "name": "Door Rear-Right"
+      },
+      "frunk": {
+        "name": "Frunk"
+      },
+      "high_beam": {
+        "name": "High Beam"
+      },
+      "locked": {
+        "name": "Unlocked"
+      },
+      "low_beam": {
+        "name": "Low Beam"
+      },
+      "parking_brake": {
+        "name": "Parking Brake"
+      },
+      "plugged_in": {
+        "name": "Plugged In"
+      },
+      "scheduled_charging": {
+        "name": "Scheduled Charging"
+      },
+      "sunroof": {
+        "name": "Sunroof"
+      },
+      "trunk": {
+        "name": "Trunk"
+      },
+      "trunk_lock": {
+        "name": "Trunk Lock"
+      },
+      "tyre_warning": {
+        "name": "Tyre Warning"
+      },
+      "v2l_delivering": {
+        "name": "V2L Delivering"
+      },
+      "window_fl": {
+        "name": "Window Front-Left"
+      },
+      "window_fr": {
+        "name": "Window Front-Right"
+      },
+      "window_rl": {
+        "name": "Window Rear-Left"
+      },
+      "window_rr": {
+        "name": "Window Rear-Right"
+      }
+    },
+    "button": {
+      "flash": {
+        "name": "Flash Lights"
+      },
+      "honk_flash": {
+        "name": "Horn & Flash"
+      },
+      "parking_comfort_off": {
+        "name": "Parking Comfort Off"
+      },
+      "rapid_cool": {
+        "name": "Rapid Cool-Down"
+      },
+      "rapid_warm": {
+        "name": "Rapid Warm-Up"
+      },
+      "refresh": {
+        "name": "Refresh"
+      },
+      "unlock_driver": {
+        "name": "Unlock Driver Door"
+      },
+      "unlock_trunk": {
+        "name": "Unlock Trunk"
+      },
+      "windows_vent": {
+        "name": "Windows Ventilation"
+      }
+    },
+    "climate": {
+      "climate": {
+        "name": "Climate"
+      }
+    },
+    "cover": {
+      "sunshade": {
+        "name": "Sunshade"
+      },
+      "windows": {
+        "name": "Windows"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Location"
+      }
+    },
+    "lock": {
+      "charge_lid": {
+        "name": "Charge Lid"
+      },
+      "doors": {
+        "name": "Doors"
+      }
+    },
+    "number": {
+      "charge_limit": {
+        "name": "Charge Limit"
+      },
+      "v2l_discharge_limit": {
+        "name": "V2L Discharge Limit"
+      }
+    },
+    "select": {
+      "seat_heat_fl": {
+        "name": "Seat Heat Front-Left"
+      },
+      "seat_heat_fr": {
+        "name": "Seat Heat Front-Right"
+      },
+      "seat_heat_rl": {
+        "name": "Seat Heat Rear-Left"
+      },
+      "seat_heat_rr": {
+        "name": "Seat Heat Rear-Right"
+      },
+      "seat_vent_fl": {
+        "name": "Seat Vent Front-Left"
+      },
+      "seat_vent_fr": {
+        "name": "Seat Vent Front-Right"
+      }
+    },
+    "sensor": {
+      "battery_12v": {
+        "name": "12V Battery"
+      },
+      "battery_soh": {
+        "name": "Battery Health"
+      },
+      "cabin_temp": {
+        "name": "Cabin Temperature"
+      },
+      "charge_complete_time": {
+        "name": "Charge Complete"
+      },
+      "charge_current": {
+        "name": "Charging Current"
+      },
+      "charge_limit": {
+        "name": "Charge Limit"
+      },
+      "charge_power": {
+        "name": "Charging Power"
+      },
+      "charge_speed": {
+        "name": "Charging Speed"
+      },
+      "charge_voltage": {
+        "name": "Charging Voltage"
+      },
+      "charger_state": {
+        "name": "Charger State"
+      },
+      "charging_state": {
+        "name": "Charging State"
+      },
+      "cold_battery": {
+        "name": "Battery Temperature Level"
+      },
+      "consumption": {
+        "name": "Avg Consumption"
+      },
+      "days_to_service": {
+        "name": "Days to Service"
+      },
+      "dc_pile_current": {
+        "name": "DC Station Current"
+      },
+      "dc_pile_voltage": {
+        "name": "DC Station Voltage"
+      },
+      "distance_to_service": {
+        "name": "Distance to Service"
+      },
+      "gear": {
+        "name": "Gear"
+      },
+      "last_update": {
+        "name": "Last Update"
+      },
+      "odometer": {
+        "name": "Odometer"
+      },
+      "power_status": {
+        "name": "Power Status"
+      },
+      "range": {
+        "name": "Range"
+      },
+      "range_100soc": {
+        "name": "Range at 100%"
+      },
+      "range_20soc": {
+        "name": "Range to 20%"
+      },
+      "soc": {
+        "name": "Battery"
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "time_to_full": {
+        "name": "Time to Full"
+      },
+      "trip_a": {
+        "name": "Trip A"
+      },
+      "trip_b": {
+        "name": "Trip Since Parking"
+      },
+      "tyre_fl": {
+        "name": "Tyre Pressure FL"
+      },
+      "tyre_fr": {
+        "name": "Tyre Pressure FR"
+      },
+      "tyre_rl": {
+        "name": "Tyre Pressure RL"
+      },
+      "tyre_rr": {
+        "name": "Tyre Pressure RR"
+      },
+      "tyre_t_fl": {
+        "name": "Tyre Temperature FL"
+      },
+      "tyre_t_fr": {
+        "name": "Tyre Temperature FR"
+      },
+      "tyre_t_rl": {
+        "name": "Tyre Temperature RL"
+      },
+      "tyre_t_rr": {
+        "name": "Tyre Temperature RR"
+      },
+      "usage_mode": {
+        "name": "Usage Mode"
+      },
+      "v2l_current": {
+        "name": "V2L Current"
+      },
+      "v2l_power": {
+        "name": "V2L Power"
+      },
+      "v2l_time_to_limit": {
+        "name": "V2L Time to Limit"
+      },
+      "v2l_voltage": {
+        "name": "V2L Voltage"
+      },
+      "window_pos_fl": {
+        "name": "Window Position Front-Left"
+      },
+      "window_pos_fr": {
+        "name": "Window Position Front-Right"
+      },
+      "window_pos_rl": {
+        "name": "Window Position Rear-Left"
+      },
+      "window_pos_rr": {
+        "name": "Window Position Rear-Right"
+      }
+    },
+    "switch": {
+      "battery_preconditioning": {
+        "name": "Battery Preconditioning"
+      },
+      "charging_switch": {
+        "name": "Charging"
+      },
+      "defrost": {
+        "name": "Defrost"
+      },
+      "sentry": {
+        "name": "Sentry Mode"
+      },
+      "steering_wheel_heat": {
+        "name": "Steering Wheel Heat"
+      },
+      "v2l": {
+        "name": "V2L"
+      }
     }
   }
 }

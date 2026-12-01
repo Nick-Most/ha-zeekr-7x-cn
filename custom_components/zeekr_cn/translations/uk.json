@@ -1,0 +1,380 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Zeekr China — choose login",
+        "menu_options": {
+          "sms": "Phone + SMS (SNC gateway)",
+          "gric": "GRIC refreshToken (official-app gateway)"
+        }
+      },
+      "sms": {
+        "title": "Zeekr China — phone login",
+        "description": "Enter the phone number registered in the 极氪 (zeekrlife) app. An SMS code will be sent.",
+        "data": {
+          "mobile": "Mobile number (digits only, no country code)",
+          "region_code": "Region code (86 = mainland China)"
+        }
+      },
+      "code": {
+        "title": "Zeekr China — SMS code",
+        "description": "Enter the 6-digit code just sent by SMS.",
+        "data": {
+          "sms_code": "SMS verification code"
+        }
+      },
+      "gric": {
+        "title": "Zeekr China — GRIC token",
+        "description": "Paste the GRIC refreshToken captured from the official app (an RS256 JWT). Optionally paste the car's x-vehicle-identifier now (required for status/commands; you can add it later in Options). See the README for how to capture them.",
+        "data": {
+          "gric_refresh_token": "GRIC refreshToken",
+          "vehicle_identifier": "x-vehicle-identifier (optional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the Zeekr gateway.",
+      "send_sms_failed": "The server rejected the SMS request (check the number).",
+      "invalid_code": "That verification code is wrong.",
+      "expired": "That verification code has expired — start again to get a new one.",
+      "gric_token_rejected": "The GRIC refreshToken was rejected — capture a fresh one."
+    },
+    "abort": {
+      "already_configured": "This account is already configured."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "awake": {
+        "name": "Авто не спить"
+      },
+      "battery_preheating": {
+        "name": "Підігрів АКБ"
+      },
+      "charge_cable": {
+        "name": "Кабель зарядки"
+      },
+      "charge_port_lid": {
+        "name": "Лючок зарядки"
+      },
+      "charging": {
+        "name": "Заряджається"
+      },
+      "door_fl": {
+        "name": "Двері ПЛ"
+      },
+      "door_fr": {
+        "name": "Двері ПП"
+      },
+      "door_lock_fl": {
+        "name": "Замок дверей ПЛ"
+      },
+      "door_lock_fr": {
+        "name": "Замок дверей ПП"
+      },
+      "door_lock_rl": {
+        "name": "Замок дверей ЗЛ"
+      },
+      "door_lock_rr": {
+        "name": "Замок дверей ЗП"
+      },
+      "door_rl": {
+        "name": "Двері ЗЛ"
+      },
+      "door_rr": {
+        "name": "Двері ЗП"
+      },
+      "frunk": {
+        "name": "Передній багажник"
+      },
+      "high_beam": {
+        "name": "Дальнє світло"
+      },
+      "locked": {
+        "name": "Відімкнено"
+      },
+      "low_beam": {
+        "name": "Ближнє світло"
+      },
+      "parking_brake": {
+        "name": "Ручник"
+      },
+      "plugged_in": {
+        "name": "Кабель під'єднано"
+      },
+      "scheduled_charging": {
+        "name": "За розкладом"
+      },
+      "sunroof": {
+        "name": "Люк"
+      },
+      "trunk": {
+        "name": "Багажник"
+      },
+      "trunk_lock": {
+        "name": "Замок багажника"
+      },
+      "tyre_warning": {
+        "name": "Попередження шин"
+      },
+      "v2l_delivering": {
+        "name": "V2L віддає"
+      },
+      "window_fl": {
+        "name": "Вікно ПЛ"
+      },
+      "window_fr": {
+        "name": "Вікно ПП"
+      },
+      "window_rl": {
+        "name": "Вікно ЗЛ"
+      },
+      "window_rr": {
+        "name": "Вікно ЗП"
+      }
+    },
+    "button": {
+      "flash": {
+        "name": "Моргнути фарами"
+      },
+      "honk_flash": {
+        "name": "Сигнал і фари"
+      },
+      "parking_comfort_off": {
+        "name": "Вимкнути комфорт"
+      },
+      "rapid_cool": {
+        "name": "Швидке охолодження"
+      },
+      "rapid_warm": {
+        "name": "Швидкий обігрів"
+      },
+      "refresh": {
+        "name": "Оновити"
+      },
+      "unlock_driver": {
+        "name": "Двері водія"
+      },
+      "unlock_trunk": {
+        "name": "Відімкнути багажник"
+      },
+      "windows_vent": {
+        "name": "Провітрювання вікон"
+      }
+    },
+    "climate": {
+      "climate": {
+        "name": "Клімат"
+      }
+    },
+    "cover": {
+      "sunshade": {
+        "name": "Шторка"
+      },
+      "windows": {
+        "name": "Вікна"
+      }
+    },
+    "device_tracker": {
+      "location": {
+        "name": "Розташування"
+      }
+    },
+    "lock": {
+      "charge_lid": {
+        "name": "Лючок зарядки"
+      },
+      "doors": {
+        "name": "Двері"
+      }
+    },
+    "number": {
+      "charge_limit": {
+        "name": "Ліміт заряду"
+      },
+      "v2l_discharge_limit": {
+        "name": "Ліміт розряду V2L"
+      }
+    },
+    "select": {
+      "seat_heat_fl": {
+        "name": "Підігрів сидіння ПЛ"
+      },
+      "seat_heat_fr": {
+        "name": "Підігрів сидіння ПП"
+      },
+      "seat_heat_rl": {
+        "name": "Підігрів сидіння ЗЛ"
+      },
+      "seat_heat_rr": {
+        "name": "Підігрів сидіння ЗП"
+      },
+      "seat_vent_fl": {
+        "name": "Вентиляція ПЛ"
+      },
+      "seat_vent_fr": {
+        "name": "Вентиляція ПП"
+      }
+    },
+    "sensor": {
+      "battery_12v": {
+        "name": "Акумулятор 12 В"
+      },
+      "battery_soh": {
+        "name": "Ресурс батареї"
+      },
+      "cabin_temp": {
+        "name": "Температура в салоні"
+      },
+      "charge_complete_time": {
+        "name": "Зарядиться о"
+      },
+      "charge_current": {
+        "name": "Струм зарядки"
+      },
+      "charge_limit": {
+        "name": "Ліміт заряду"
+      },
+      "charge_power": {
+        "name": "Потужність зарядки"
+      },
+      "charge_speed": {
+        "name": "Швидкість зарядки"
+      },
+      "charge_voltage": {
+        "name": "Напруга зарядки"
+      },
+      "charger_state": {
+        "name": "Код стану зарядки"
+      },
+      "charging_state": {
+        "name": "Стан зарядки"
+      },
+      "cold_battery": {
+        "name": "Холодна батарея"
+      },
+      "consumption": {
+        "name": "Середня витрата"
+      },
+      "days_to_service": {
+        "name": "До ТО, днів"
+      },
+      "dc_pile_current": {
+        "name": "Струм станції"
+      },
+      "dc_pile_voltage": {
+        "name": "Напруга станції"
+      },
+      "distance_to_service": {
+        "name": "До ТО, км"
+      },
+      "gear": {
+        "name": "Передача"
+      },
+      "last_update": {
+        "name": "Оновлено"
+      },
+      "odometer": {
+        "name": "Одометр"
+      },
+      "power_status": {
+        "name": "Стан живлення"
+      },
+      "range": {
+        "name": "Запас ходу"
+      },
+      "range_100soc": {
+        "name": "Запас ходу при 100 %"
+      },
+      "range_20soc": {
+        "name": "Запас ходу до 20 %"
+      },
+      "soc": {
+        "name": "Заряд батареї"
+      },
+      "speed": {
+        "name": "Швидкість"
+      },
+      "time_to_full": {
+        "name": "До кінця зарядки"
+      },
+      "trip_a": {
+        "name": "Проміжна поїздка"
+      },
+      "trip_b": {
+        "name": "Після паркування"
+      },
+      "tyre_fl": {
+        "name": "Тиск шини ПЛ"
+      },
+      "tyre_fr": {
+        "name": "Тиск шини ПП"
+      },
+      "tyre_rl": {
+        "name": "Тиск шини ЗЛ"
+      },
+      "tyre_rr": {
+        "name": "Тиск шини ЗП"
+      },
+      "tyre_t_fl": {
+        "name": "Температура шини ПЛ"
+      },
+      "tyre_t_fr": {
+        "name": "Температура шини ПП"
+      },
+      "tyre_t_rl": {
+        "name": "Температура шини ЗЛ"
+      },
+      "tyre_t_rr": {
+        "name": "Температура шини ЗП"
+      },
+      "usage_mode": {
+        "name": "Режим"
+      },
+      "v2l_current": {
+        "name": "Струм V2L"
+      },
+      "v2l_power": {
+        "name": "Потужність V2L"
+      },
+      "v2l_time_to_limit": {
+        "name": "V2L до ліміту"
+      },
+      "v2l_voltage": {
+        "name": "Напруга V2L"
+      },
+      "window_pos_fl": {
+        "name": "Положення вікна ПЛ"
+      },
+      "window_pos_fr": {
+        "name": "Положення вікна ПП"
+      },
+      "window_pos_rl": {
+        "name": "Положення вікна ЗЛ"
+      },
+      "window_pos_rr": {
+        "name": "Положення вікна ЗП"
+      }
+    },
+    "switch": {
+      "battery_preconditioning": {
+        "name": "Підігрів АКБ"
+      },
+      "charging_switch": {
+        "name": "Зарядка"
+      },
+      "defrost": {
+        "name": "Обдув скла"
+      },
+      "sentry": {
+        "name": "Вартовий режим"
+      },
+      "steering_wheel_heat": {
+        "name": "Підігрів керма"
+      },
+      "v2l": {
+        "name": "V2L"
+      }
+    }
+  }
+}
