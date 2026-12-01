@@ -2,6 +2,8 @@
 
 ![Zeekr CN dashboard](assets/dashboard.png)
 
+![Zeekr CN dashboard](assets/dashboard-2.png)
+
 A native Home Assistant integration for the **China-market Zeekr app** (`com.zeekrlife.mobile`,
 phone + SMS login). It talks to Zeekr's TSP cloud directly — **no phone, no root, no bridge** —
 and gives you live telemetry **and** remote control.
